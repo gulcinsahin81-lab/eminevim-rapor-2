@@ -14,7 +14,8 @@ MATRIS = [
     (38, ["riskli yapı"], True, "Satışı Zor", "VAR", "6306 sayılı Kanun kapsamında Riskli Yapı belirtmesi bulunmaktadır."),
     (45, ["aile konutu"], True, "Alıcısı Az", "VAR", "Aile bireylerinin onayının bulunması koşuluyla satılabilir niteliktedir."),
     (49, ["bağış", "hibe"], True, "Alıcısı Az", "VAR", "Hem satıcıdan hem bağışçıdan ileride hak iddia etmeyeceğine ve bağışlananı geri alma dava haklarından feragat ettiğine dair yazılı taahhütname alınması önerilmektedir."),
-    (100, ["yapı kayıt belgesi", "geçici 16"], True, "Alıcısı Az", "VAR", "İmar Barışı kapsamında kat mülkiyetine geçilen binalar yapı denetime tabi değildir. Binanın Yapı Kullanma İzin Belgesi (İskan) bulunmamaktadır.")
+    (100, ["yapı kayıt belgesi", "geçici 16"], True, "Alıcısı Az", "VAR", "İmar Barışı kapsamında (3194 sayılı yasanın geçici 16.maddesi gereğince) kat mülkiyetine geçilen binalar yapı denetime tabi değildir. Bu durum statik açıdan risk teşkil etmektedir. Binanın Yapı Kullanma İzin Belgesi (İskan) bulunmamaktadır."),
+    (102, ["yıkım kararı", "encümen kararı", "yapı tatil"], False, "Satışı Zor", "VAR", "Taşınmaz hakkında belediye encümen/yapı tatil/yıkım kararı bulunduğundan Eminevim Şartnamesi gereği Yasal Durum Değeri verilmemiştir.")
 ]
 
 SIRALAMA = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
