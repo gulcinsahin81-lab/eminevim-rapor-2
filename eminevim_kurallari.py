@@ -20,7 +20,9 @@ MATRIS = [
 SIRALAMA = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
 
 def sartname_denetle(v):
-    metin = f"{v.get('beyanlar_metni','')} {v.get('serhler_metni','')} {v.get('irtifaklar_metni','')} {v.get('rehinler_metni','')} {v.get('edinme_sebebi','')} {v.get('yapi_kayit_metni','')}".lower()
+    ykb = str(v.get("yapi_kayit_metni", "")).lower()
+    ykb_temiz = "" if ("bulunmamaktadır" in ykb or "yoktur" in ykb) else ykb
+    metin = f"{v.get('beyanlar_metni','')} {v.get('serhler_metni','')} {v.get('irtifaklar_metni','')} {v.get('rehinler_metni','')} {v.get('edinme_sebebi','')} {ykb_temiz}".lower()
     if str(v.get("hisse_orani", "1/1")).strip() not in ["1/1", "1", "tam", ""]:
         metin += " hisseli"
     s_idx, yasal, rbt, notlar, maddeler = 0, True, "YOK", [], []
