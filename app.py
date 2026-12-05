@@ -8,19 +8,12 @@ from google.genai import types
 from eminevim_kurallari import sartname_denetle
 import json, traceback, os
 
-BOS_KAYIT = {
-    "beyanlar_metni": "- Herhangi bir Beyan Kaydı bulunmamaktadır.",
-    "serhler_metni": "- Herhangi bir Şerh Kaydı bulunmamaktadır.",
-    "irtifaklar_metni": "- Herhangi bir İrtifak Kaydı bulunmamaktadır.",
-    "rehinler_metni": "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır.",
-    "eklenti": "-", "mevkii": "-", "taks": "-", "kaks": "-", "hmax": "-",
-    "yapi_kayit_metni": "Yapı Kayıt Belgesi bulunmamaktadır."
-}
+BOS = {"beyanlar_metni": "- Herhangi bir Beyan Kaydı bulunmamaktadır.", "serhler_metni": "- Herhangi bir Şerh Kaydı bulunmamaktadır.", "irtifaklar_metni": "- Herhangi bir İrtifak Kaydı bulunmamaktadır.", "rehinler_metni": "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır.", "eklenti": "-", "mevkii": "-", "taks": "-", "kaks": "-", "hmax": "-", "yapi_kayit_metni": "Yapı Kayıt Belgesi bulunmamaktadır."}
 
 def hazirla(v):
-    for k, val in BOS_KAYIT.items():
-        if not str(v.get(k, "")).strip() or str(v.get(k, "")).strip().lower() in ["yok", "yoktur", "none", "null"]:
-            v[k] = val
+    v = sartname_denetle(v)
+    for k, val in BOS.items():
+        if not str(v.get(k, "")).strip() or str(v.get(k, "")).strip().lower() in ["yok", "yoktur", "none", "null"]: v[k] = val
     bel = (str(v.get("ilce", "")).strip().title() + " Belediyesi") if str(v.get("ilce", "")).strip() else "İlgili Belediye"
     rt, rn = str(v.get("ruhsat_tarihi", "")).strip(), str(v.get("ruhsat_no", "")).strip()
     if rt and rn: v["ruhsat_metni"] = f"{bel} İmar Müdürlüğü arşivinde yapılan incelemelerde binaya ait {rt} tarih ve {rn} nolu yapı ruhsatı düzenlendiği öğrenilmiştir."
@@ -34,23 +27,12 @@ def hazirla(v):
     es, eno, ev, eson = str(v.get("ekb_sinifi", "")).strip(), str(v.get("ekb_no", "")).strip(), str(v.get("ekb_verilis_tarihi", "")).strip(), str(v.get("ekb_gecerlilik_tarihi", "")).strip()
     if eno: v["ekb_metni"] = f"{es} sınıfı / {eno}" + (f" (Düzenleme: {ev}, Geçerlilik: {eson})" if ev and eson else "")
     elif not str(v.get("ekb_metni", "")).strip(): v["ekb_metni"] = "Enerji Kimlik Belgesi bulunmamaktadır."
-    imt, ims, plt = str(v.get("imar_belge_tarihi", "")).strip(), str(v.get("imar_belge_sayisi", "")).strip(), str(v.get("imar_plan_tarihi", "")).strip()
-    if imt and ims and not str(v.get("imar_aciklama", "")).strip():
-        v["imar_aciklama"] = f"{bel} arşivindeki {imt} tarih {ims} sayılı imar durumuna göre {v.get('ada','')} ada {v.get('parsel','')} parsel, {plt} onaylı planda \"{v.get('imar_lejanti','')}, {v.get('insaat_nizami','')}, {v.get('hmax','')}\" koşullarına sahiptir."
-
-    v = sartname_denetle(v)
-
-    # Birebir Orijinal Rapor Takyidat Aciklamasi Motoru
-    sorgu_t = str(v.get("takbis_sorgu_tarihi", "")).strip() or str(v.get("talep_tarihi", "26.11.2026")).strip()
-    beyan = v.get("beyanlar_metni", "")
-    temiz_beyan_yok = ("bulunmamaktadır" in beyan.lower())
-    if v.get("rbt_durumu") == "VAR" and v.get("sartname_zorunlu_notlar"):
-        v["takyidat_aciklama"] = f"{sorgu_t} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde yukarıda belirtilen kayıtlar yer almaktadır. {v['sartname_zorunlu_notlar']}"
-    elif temiz_beyan_yok:
-        v["takyidat_aciklama"] = f"{sorgu_t} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde herhangi bir beyan, şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
+    st = str(v.get("takbis_sorgu_tarihi", "")).strip() or str(v.get("talep_tarihi", "")).strip()
+    if v.get("rbt_durumu") == "VAR": v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde yukarıda belirtilen takyidat kayıtları yer almaktadır. {v.get('sartname_zorunlu_notlar','')}"
+    elif "bulunmamaktadır" in v.get("beyanlar_metni", "").lower(): v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde herhangi bir beyan, şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     else:
-        beyan_adi = "Yönetim Planı beyanı" if "yönetim planı" in beyan.lower() else "beyan kaydı"
-        v["takyidat_aciklama"] = f"{sorgu_t} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {beyan_adi} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
+        bad = "Yönetim Planı beyanı" if "yönetim planı" in v.get("beyanlar_metni", "").lower() else "beyan kaydı"
+        v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {bad} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     return v
 
 class Handler(BaseHTTPRequestHandler):
@@ -64,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
                 nl = chr(13) + chr(10)
                 msg = BytesParser(policy=default).parsebytes(("Content-Type: " + self.headers["Content-Type"] + nl + nl).encode("utf-8") + raw)
-                prompt = 'Belgeleri (TAKBIS, Ruhsat, Iskan, EKB, Imar) analiz et, tarihleri GG.AA.YYYY yaz (TAKBIS sag ustteki sorgu tarihini takbis_sorgu_tarihi alanina yaz, malik formatini "AD SOYAD: Baba Adi Kizi/Oglu (1/1)" yap, beyan formatini "- Yonetim Plani: GG.AA.YYYY (Sablon: Yonetim Planinin Belirtilmesi) - GG.AA.YYYY tarih Yevmiye yevmiye" yap), yoksa "" birak. JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_metni":"","serhler_metni":"","irtifaklar_metni":"","rehinler_metni":"","takyidat_aciklama":"","eklenti":"-","ruhsat_tarihi":"","ruhsat_no":"","proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
+                prompt = 'Belgelerin TUM SAYFALARINI eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsat_tarihi":"","ruhsat_no":"","proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
                 icerik = [prompt] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.iter_parts() if p.get_filename()]
                 res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers()

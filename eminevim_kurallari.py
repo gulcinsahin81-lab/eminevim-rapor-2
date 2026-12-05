@@ -19,12 +19,29 @@ MATRIS = [
 
 SIRALAMA = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
 
+def tutar_yaz(t):
+    s = str(t or "").replace("TL", "").strip()
+    try:
+        val = float(s.replace(",", "")) if ("." in s and len(s.split(".")[-1]) == 2 and "," not in s) else float(s.replace(".", "").replace(",", "."))
+        return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " TL"
+    except Exception: return (s + " TL") if s else ""
+
+def listeleri_cevir(v):
+    for key, hedef, bos in [("beyanlar_listesi", "beyanlar_metni", "- Herhangi bir Beyan Kaydı bulunmamaktadır."), ("serhler_listesi", "serhler_metni", "- Herhangi bir Şerh Kaydı bulunmamaktadır."), ("irtifaklar_listesi", "irtifaklar_metni", "- Herhangi bir İrtifak Kaydı bulunmamaktadır.")]:
+        if isinstance(v.get(key), list):
+            satir = list(dict.fromkeys([f"- {str(x.get('aciklama','')).strip()} – {x.get('tarih','')} tarih {x.get('yevmiye','')} yevmiye".strip(" –") for x in v[key] if str(x.get("aciklama","")).strip()]))
+            v[hedef] = "\n".join(satir) if satir else bos
+    if isinstance(v.get("ipotekler_listesi"), list):
+        satir = list(dict.fromkeys([f"- {x.get('alacakli','').strip()} lehine {x.get('tarih','')} tarih {x.get('yevmiye','')} yevmiye numaralı {str(x.get('derece','1')).split('/')[0].strip()}. derece {tutar_yaz(x.get('bedel',''))} bedelli ipotek vardır." for x in v["ipotekler_listesi"] if str(x.get("alacakli","")).strip()]))
+        v["rehinler_metni"] = "\n".join(satir) if satir else "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır."
+    return v
+
 def sartname_denetle(v):
+    v = listeleri_cevir(v)
     ykb = str(v.get("yapi_kayit_metni", "")).lower()
     ykb_temiz = "" if ("bulunmamaktadır" in ykb or "yoktur" in ykb) else ykb
     metin = f"{v.get('beyanlar_metni','')} {v.get('serhler_metni','')} {v.get('irtifaklar_metni','')} {v.get('rehinler_metni','')} {v.get('edinme_sebebi','')} {ykb_temiz}".lower()
-    if str(v.get("hisse_orani", "1/1")).strip() not in ["1/1", "1", "tam", ""]:
-        metin += " hisseli"
+    if str(v.get("hisse_orani", "1/1")).strip() not in ["1/1", "1", "tam", ""]: metin += " hisseli"
     s_idx, yasal, rbt, notlar, maddeler = 0, True, "YOK", [], []
     for md, kw_list, y_ok, st, rb, nt in MATRIS:
         if any(k in metin for k in kw_list):
@@ -33,23 +50,6 @@ def sartname_denetle(v):
             if rb == "VAR": rbt = "VAR"
             if SIRALAMA.index(st) > s_idx: s_idx = SIRALAMA.index(st)
             if nt and nt not in notlar: notlar.append(nt)
-    r_str, i_str = str(v.get("ruhsat_tarihi", "")).strip(), str(v.get("iskan_tarihi", "")).strip()
-    if r_str and i_str:
-        v["ruhsat_metni"] += f" Yapı {i_str} tarihinde Yapı Kullanma İzin Belgesi (İskan) almış olduğundan 5 yıllık yasal ruhsat süresi içinde tamamlanmıştır."
-    elif r_str:
-        try:
-            r_dt = datetime.strptime(r_str, "%d.%m.%Y")
-            bitis = r_dt.replace(year=r_dt.year + 5).strftime("%d.%m.%Y")
-            if (datetime.now() - r_dt).days <= 1826:
-                v["ruhsat_metni"] += f" {r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) henüz dolmamıştır."
-            else:
-                v["ruhsat_metni"] += f" {r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) dolmuş olmakla birlikte inşaatın tamamlandığı ve olumsuz tutanak bulunmadığı tespit edilmiştir (Md. 113)."
-                maddeler.append("Madde 113")
-        except Exception:
-            pass
-    v["satis_kabiliyeti"] = SIRALAMA[s_idx]
-    v["yasal_deger_verilir_mi"] = "EVET" if yasal else "HAYIR"
-    v["rbt_durumu"] = rbt
-    v["sartname_zorunlu_notlar"] = " ".join(notlar)
-    v["tetiklenen_sartname_maddeleri"] = ", ".join(maddeler) if maddeler else "Standart (Temiz Kayıt)"
+    v["satis_kabiliyeti"], v["yasal_deger_verilir_mi"], v["rbt_durumu"] = SIRALAMA[s_idx], ("EVET" if yasal else "HAYIR"), rbt
+    v["sartname_zorunlu_notlar"], v["tetiklenen_sartname_maddeleri"] = " ".join(notlar), (", ".join(maddeler) if maddeler else "Standart (Temiz Kayıt)")
     return v
