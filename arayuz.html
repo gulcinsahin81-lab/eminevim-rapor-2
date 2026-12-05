@@ -20,12 +20,13 @@
         #durum_mesaji { font-size: 13px; font-weight: bold; margin-top: 10px; color: #004d25; }
     </style>
     <script>
+        function getVal(id, def) { const el = document.getElementById(id); return el ? el.value : def; }
         function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
         function hesapla() {
-            let alan = parseFloat(document.getElementById('brut_alan').value) || 0;
-            let birim = parseFloat(document.getElementById('birim_deger').value) || 0;
-            let birimKira = parseFloat(document.getElementById('birim_kira').value) || 0;
-            let yasalVerilir = document.getElementById('yasal_deger_verilir_mi').value;
+            let alan = parseFloat(getVal('brut_alan', '78')) || 0;
+            let birim = parseFloat(getVal('birim_deger', '44872')) || 0;
+            let birimKira = parseFloat(getVal('birim_kira', '320')) || 0;
+            let yasalVerilir = getVal('yasal_deger_verilir_mi', 'EVET');
             let piyasa = Math.round(alan * birim);
             let acil = Math.round(piyasa * 0.90);
             let yasalPiyasa = (yasalVerilir === "HAYIR") ? 0 : piyasa;
@@ -36,14 +37,15 @@
             setVal('yasal_acil_satis_degeri', yasalAcil.toLocaleString('tr-TR'));
             setVal('aylik_kira', Math.round(alan * birimKira).toLocaleString('tr-TR'));
             setVal('yillik_kira', (Math.round(alan * birimKira) * 12).toLocaleString('tr-TR'));
-            document.getElementById('canli_ozet').innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
+            const ozet = document.getElementById('canli_ozet');
+            if (ozet) ozet.innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
         }
         async function belgeleriOku() {
             const fileInput = document.getElementById('belgeler');
-            if (!fileInput.files.length) { alert("Lütfen önce belgeleri seçin."); return; }
+            if (!fileInput || !fileInput.files.length) { alert("Lütfen önce belgeleri seçin."); return; }
             const durum = document.getElementById('durum_mesaji');
             durum.style.color = "#d97706";
-            durum.innerText = "⏳ Yapay Zeka tüm belgeleri (TAKBİS, Ruhsat, İskan, EKB, İmar) okuyor (15-20 sn)...";
+            durum.innerText = "⏳ Yapay Zeka tüm belgeleri okuyor (15-20 sn)...";
             const formData = new FormData();
             for (let i = 0; i < fileInput.files.length; i++) { formData.append("files", fileInput.files[i]); }
             try {
@@ -65,7 +67,7 @@
                 hesapla();
                 durum.style.color = "#004d25";
                 durum.innerText = "✅ Tüm resmi belgeler okundu, şartname denetimi tamamlandı!";
-            } catch (err) { durum.style.color = "red"; durum.innerText = "Bağlantı hatası: " + err; }
+            } catch (err) { durum.style.color = "red"; durum.innerText = "Hata: " + err; }
         }
     </script>
 </head>
