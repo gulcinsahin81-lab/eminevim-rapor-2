@@ -1,9 +1,10 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
+from email.parser import BytesParser
+from email.policy import default
 from docxtpl import DocxTemplate
 from google import genai
 from google.genai import types
-import cgi
 import json
 import traceback
 import os
@@ -169,10 +170,6 @@ class RaporHandler(BaseHTTPRequestHandler):
                 if not api_key:
                     raise ValueError("Render Environment ayarlarında GEMINI_API_KEY tanımlı değil!")
 
-                form = cgi.FieldStorage(
-                    fp=self.rfile,
-                    headers=self.headers,
-                    environ={"REQUEST_METHOD": "POST", "CONTENT_TYPE": self.headers["Content-Type"]}
-                )
-
-                client = genai.Client(api_key=api_key)
+                content_length = int(self.headers["Content-Length"])
+                raw_body = self.rfile.read(content_length)
+                raw_message = f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode("utf-8") + raw_body
