@@ -2,10 +2,10 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from email.parser import BytesParser
 from email.policy import default
+from datetime import datetime
 from docxtpl import DocxTemplate
 from google import genai
 from google.genai import types
-from eminevim_kurallari import eminevim_sartname_denetle
 import json, traceback, os
 
 STANDART_TAKYIDAT = {
@@ -16,6 +16,45 @@ STANDART_TAKYIDAT = {
     "eklenti": "-"
 }
 
+EMINEVIM_MATRIS = [
+    {"madde": 1, "anahtar": ["yönetim planı", "eklenti"], "yasal": True, "satis": "Satılabilir", "rbt": "YOK", "not": ""},
+    {"madde": 2, "anahtar": ["otopark şerhi"], "yasal": True, "satis": "Satılabilir", "rbt": "YOK", "not": ""},
+    {"madde": 3, "anahtar": ["ipotek"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "Taşınmaz üzerindeki ipoteğin fekki (kaldırılması) koşuluyla satışa ve teminata konu edilmesinde sakınca bulunmamaktadır."},
+    {"madde": 4, "anahtar": ["icrai haciz", "ihtiyati haciz", "satış vaadi", "150/c"], "yasal": True, "satis": "Satışı Zor", "rbt": "VAR", "not": "Tapu kaydında yer alan haciz/satışa arz şerhi kaldırılmadığı sürece taşınmazın devri ve teminata konu edilmesi risk teşkil etmektedir."},
+    {"madde": 5, "anahtar": ["kamu haczi"], "yasal": True, "satis": "Satılamaz", "rbt": "VAR", "not": "Taşınmaz üzerinde Kamu Haczi bulunmakta olup terkin edilmediği sürece satılamaz niteliktedir."},
+    {"madde": 6, "anahtar": ["ihtiyati tedbir", "tedbir"], "yasal": True, "satis": "Satılamaz", "rbt": "VAR", "not": "Taşınmaz üzerinde İhtiyati Tedbir şerhi bulunmakta olup mahkeme kararı ile kaldırılmadığı sürece devri mümkün değildir."},
+    {"madde": 8, "anahtar": ["kira şerhi"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "Tapu kaydında kira şerhi bulunmakta olup kullanım ve pazarlanabilirlik kabiliyetini sınırlandırmaktadır."},
+    {"madde": 9, "anahtar": ["vakıf şerhi", "vakıf"], "yasal": True, "satis": "Satılamaz", "rbt": "VAR", "not": "Vakıf şerhi bulunması nedeniyle satış kabiliyeti Satılamaz olarak değerlendirilmiştir."},
+    {"madde": 11, "anahtar": ["izale-i şuyu", "ortaklığın giderilmesi"], "yasal": True, "satis": "Satışı Zor", "rbt": "VAR", "not": "Ortaklığın giderilmesi (İzale-i Şuyu) davası şerhi bulunmaktadır."},
+    {"madde": 25, "anahtar": ["intifa"], "yasal": True, "satis": "Satışı Zor", "rbt": "VAR", "not": "Taşınmaz üzerinde İntifa Hakkı şerhi bulunması nedeniyle tam mülkiyet kullanımı kısıtlıdır."},
+    {"madde": 28, "anahtar": ["hisseli"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "Tamamının teminat altına alınması koşuluyla satılabilir nitelikte olup, hisse bazında satışı güçtür."},
+    {"madde": 31, "anahtar": ["kat karşılığı"], "yasal": True, "satis": "Satışı Zor", "rbt": "VAR", "not": "Kat Karşılığı İnşaat Hakkı Şerhinin terkin edilmesi önerilmektedir."},
+    {"madde": 38, "anahtar": ["riskli yapı"], "yasal": True, "satis": "Satışı Zor", "rbt": "VAR", "not": "6306 sayılı Kanun kapsamında Riskli Yapı belirtmesi bulunmaktadır."},
+    {"madde": 45, "anahtar": ["aile konutu"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "Aile bireylerinin onayının bulunması koşuluyla satılabilir niteliktedir."},
+    {"madde": 49, "anahtar": ["bağış", "hibe"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "Hem satıcıdan hem bağışçıdan sürece ilişkin ileride herhangi bir hak iddia etmeyeceğine ve bağışlananı geri alma yönündeki dava haklarından feragat ettiğine dair yazılı taahhütname alınması önerilmektedir."},
+    {"madde": 100, "anahtar": ["yapı kayıt belgesi", "geçici 16"], "yasal": True, "satis": "Alıcısı Az", "rbt": "VAR", "not": "İmar Barışı kapsamında (3194 sayılı yasanın geçici 16.maddesi gereğince) kat mülkiyetine geçilen binalar yapı denetime tabi değildir. Binanın Yapı Kullanma İzin Belgesi (İskan) bulunmamaktadır."}
+]
+
+SATIS_SIRASI = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
+
+def ruhsat_suresi_kontrol(veri: dict):
+    r_str = str(veri.get("ruhsat_tarihi", "")).strip()
+    i_str = str(veri.get("iskan_tarihi", "")).strip()
+    if not r_str:
+        return "", None
+    if i_str:
+        return f"Yapı {i_str} tarihinde Yapı Kullanma İzin Belgesi (İskan) almış olduğundan 5 yıllık yasal ruhsat süresi içinde tamamlanmıştır.", None
+    try:
+        r_dt = datetime.strptime(r_str, "%d.%m.%Y")
+        bitis = r_dt.replace(year=r_dt.year + 5).strftime("%d.%m.%Y")
+        if (datetime.now() - r_dt).days <= 1826:
+            return f"{r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis} tarihine kadar) henüz dolmamıştır.", None
+        yorum = f"{r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) dolmuş olmakla birlikte; inşaatın tamamlandığı, oturumun başladığı ve olumsuz bir tutanak bulunmadığı tespit edilmiştir (Eminevim Şartnamesi Md. 113)."
+        kural = {"madde": 113, "yasal": True, "satis": "Satılabilir", "rbt": "YOK", "not": "Ruhsat süresi dolmuş ancak inşaat tamamlanmış ve oturum başlamış olduğundan Yasal Durum Değeri takdir edilmiştir (Md. 113)."}
+        return yorum, kural
+    except Exception:
+        return "", None
+
 def veriyi_hazirla(veri: dict) -> dict:
     for alan, varsayilan in STANDART_TAKYIDAT.items():
         deger = str(veri.get(alan, "")).strip()
@@ -23,91 +62,69 @@ def veriyi_hazirla(veri: dict) -> dict:
             veri[alan] = varsayilan
     if not str(veri.get("mevkii", "")).strip():
         veri["mevkii"] = "-"
-    
-    # Eminevim 121 maddelik sartname denetimini calistir
-    veri = eminevim_sartname_denetle(veri)
-    return veri
 
-class RaporHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-type", "text/html; charset=utf-8")
-        self.end_headers()
-        with open("arayuz.html", "rb") as f:
-            self.wfile.write(f.read())
+    belediye = str(veri.get("ilce", "")).strip().title()
+    belediye = (belediye + " Belediyesi") if belediye else "İlgili Belediye"
 
-    def do_POST(self):
-        if self.path == "/ocr-oku":
-            try:
-                api_key = os.environ.get("GEMINI_API_KEY")
-                if not api_key:
-                    raise ValueError("GEMINI_API_KEY tanimli degil!")
-                cl = int(self.headers["Content-Length"])
-                raw = self.rfile.read(cl)
-                nl = chr(13) + chr(10)
-                hdr = ("Content-Type: " + self.headers["Content-Type"] + nl + nl).encode("utf-8")
-                msg = BytesParser(policy=default).parsebytes(hdr + raw)
-                client = genai.Client(api_key=api_key)
-                prompt = (
-                    'Ekli WebTapu (TAKBIS) belgesini analiz et ve su kesin kurallara gore JSON dondur:\n'
-                    '1. Il/Ilce bilgisini "il" ve "ilce" olarak ayir. Mevkii bos veya tire ise "-" yaz.\n'
-                    '2. Ada/Parsel bilgisini "ada" ve "parsel" olarak ayir. AT Yuzolcum alanini virgul ile yaz (orn: 812,10).\n'
-                    '3. Blok/Kat/Giris/BBNo (orn: A/1//14 veya B/2/1/8) 4 parcadir: Giris bossa "blok" alanina sadece bloku (orn: B), doluysa "B / 1" yaz. "kat" alanini "2. KAT" formatinda yaz. "bb_no" alanina 4. parcayi yaz.\n'
-                    '4. Edinme Sebebi-Tarih-Yevmiye sutunundan yevmiye ve tarihi "yevmiye_tapu_tarihi" alanina "32556 / 05.08.2026" formatinda, edinme sebebini (Satis, Bagis vb.) "edinme_sebebi" alanina yaz.\n'
-                    '5. Malik adinin basindaki (SN:...) kodunu sil, hisse oranini "hisse_orani" alanina (orn: 1/1), tam halini "malik_hisse" alanina yaz.\n'
-                    '6. Takyidat bolumu icin:\n'
-                    '   - "beyanlar_metni": Beyan kayitlarini "- Aciklama - GG.AA.YYYY tarih Yevmiye yevmiye" formatinda yaz. Yoksa "" birak.\n'
-                    '   - "serhler_metni": Serh kaydi varsa listele, yoksa "" birak.\n'
-                    '   - "irtifaklar_metni": Irtifak kaydi varsa listele, yoksa "" birak.\n'
-                    '   - "rehinler_metni": Rehin/Ipotek kaydi varsa listele, yoksa "" birak.\n'
-                    '   - "takyidat_aciklama": Belgenin sag ustundeki sorgu tarihini (GG.AA.YYYY) kullanarak: "[Tarih] tarihinde alinmis olan TAKBIS belgesine gore tasinmazin tapu kaydi uzerinde, yukarida belirtilen kayitlar disinda satisa veya teminata engel teskil eden herhangi bir serh, irtifak veya rehin kaydi bulunmadigi ogrenilmistir. Tasinmazin devrine veya teminata konu edilmesine engel teskil eden bir kayit mevcut degildir." cumlesini olustur (eger ipotek/haciz/tedbir varsa bunu acikca belirt).\n'
-                    '   - "eklenti": Belgede eklenti kaydi varsa yaz, yoksa "-" yaz.\n'
-                    'Sadece su anahtarlara sahip gecerli JSON dondur: '
-                    '{"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"",'
-                    '"tasinmaz_id":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"",'
-                    '"arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"",'
-                    '"beyanlar_metni":"","serhler_metni":"","irtifaklar_metni":"","rehinler_metni":"","takyidat_aciklama":"","eklenti":"-"}'
-                )
-                icerik = [prompt]
-                for part in msg.iter_parts():
-                    if part.get_filename():
-                        icerik.append(types.Part.from_bytes(data=part.get_payload(decode=True), mime_type=part.get_content_type() or "application/pdf"))
-                res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
-                
-                sonuc_json = veriyi_hazirla(json.loads(res.text))
+    r_tarih = str(veri.get("ruhsat_tarihi", "")).strip()
+    r_no = str(veri.get("ruhsat_no", "")).strip()
+    if r_tarih and r_no:
+        veri["ruhsat_metni"] = f"{belediye} İmar Müdürlüğü arşivinde yapılan incelemelerde, gayrimenkulün içinde bulunduğu binaya ait {r_tarih} tarih ve {r_no} nolu yapı ruhsatı belgesi düzenlendiği öğrenilmiştir."
+    elif not str(veri.get("ruhsat_metni", "")).strip():
+        veri["ruhsat_metni"] = f"{belediye} İmar Müdürlüğü arşivinde yapılan incelemelerde, gayrimenkulün içinde bulunduğu binaya ait yapı ruhsatı belgesine rastlanmamıştır."
 
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(json.dumps(sonuc_json, ensure_ascii=False).encode("utf-8"))
-            except Exception as e:
-                self.send_response(500)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
-            return
+    i_tarih = str(veri.get("iskan_tarihi", "")).strip()
+    i_no = str(veri.get("iskan_no", "")).strip()
+    if i_tarih and i_no:
+        veri["iskan_metni"] = f"Değerleme konusu bağımsız bölümün içerisinde yer aldığı yapının tamamı için düzenlenmiş olan {i_tarih} onay tarihli ve {i_no} belge numaralı yapı kullanma izin belgesi bulunmaktadır."
+    elif not str(veri.get("iskan_metni", "")).strip():
+        veri["iskan_metni"] = "Değerleme konusu taşınmazın yer aldığı yapıya ait yapı kullanma izin belgesi (iskan) bulunmamaktadır."
 
-        try:
-            cl = int(self.headers["Content-Length"])
-            form = {k: v[0] for k, v in parse_qs(self.rfile.read(cl).decode("utf-8"), keep_blank_values=True).items()}
-            form = veriyi_hazirla(form)
-            doc = DocxTemplate("sablon.docx")
-            form["musteri_bilgisi"] = f"{form.get('musteri_adi', '')}-{form.get('musteri_basvuru_no', '')}"
-            dosya = f"Rapor_{form.get('ada', '0')}_{form.get('parsel', '0')}_BB{form.get('bb_no', '0')}.docx"
-            doc.render(form)
-            doc.save(dosya)
-            with open(dosya, "rb") as f:
-                icerik = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            self.send_header("Content-Disposition", f'attachment; filename="{dosya}"')
-            self.end_headers()
-            self.wfile.write(icerik)
-        except Exception:
-            self.send_response(500)
-            self.send_header("Content-type", "text/html; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(f"<pre>{traceback.format_exc()}</pre>".encode("utf-8"))
+    p_tarih = str(veri.get("proje_onay_tarihi", "")).strip() or r_tarih
+    blok = str(veri.get("blok", "")).strip()
+    bb_no = str(veri.get("bb_no", "")).strip()
+    if p_tarih and not str(veri.get("mimari_proje_metni", "")).strip():
+        veri["mimari_proje_metni"] = f"{belediye} İmar Müdürlüğü arşivi ile WEB Tapu Portalı üzerinden yapılan incelemelerde gayrimenkulün içinde bulunduğu binaya ait {p_tarih} onay tarihli mimari projesi, vaziyet planı ve numarataj krokisi incelenmiş, ekspertize konu olan {blok} Blok {bb_no} bağımsız bölüm nolu meskenin içerisinde yer aldığı binanın parsel üzerindeki konumu ile taşınmazın bina içerisindeki konumu doğru olarak teyit edilmiştir."
+    elif not str(veri.get("mimari_proje_metni", "")).strip():
+        veri["mimari_proje_metni"] = "Onaylı mimari projesine ulaşım sağlanamamıştır."
 
-port = int(os.environ.get("PORT", 10000))
-HTTPServer(("0.0.0.0", port), RaporHandler).serve_forever()
+    ekb_sinif = str(veri.get("ekb_sinifi", "")).strip()
+    ekb_no = str(veri.get("ekb_no", "")).strip()
+    ekb_ver = str(veri.get("ekb_verilis_tarihi", "")).strip()
+    ekb_son = str(veri.get("ekb_gecerlilik_tarihi", "")).strip()
+    if ekb_no:
+        tarih_ek = f" (Düzenleme Tarihi: {ekb_ver}, Son Geçerlilik Tarihi: {ekb_son})" if (ekb_ver and ekb_son) else ""
+        veri["ekb_metni"] = f"{ekb_sinif} sınıfı / {ekb_no}{tarih_ek}"
+    elif not str(veri.get("ekb_metni", "")).strip():
+        veri["ekb_metni"] = "Enerji Kimlik Belgesi bulunmamaktadır."
+
+    if not str(veri.get("yapi_kayit_metni", "")).strip():
+        veri["yapi_kayit_metni"] = "Yapı Kayıt Belgesi bulunmamaktadır."
+
+    for k in ["taks", "kaks", "hmax", "imar_lejanti", "insaat_nizami"]:
+        if not str(veri.get(k, "")).strip():
+            veri[k] = "-"
+
+    im_tarih = str(veri.get("imar_belge_tarihi", "")).strip()
+    im_sayi = str(veri.get("imar_belge_sayisi", "")).strip()
+    plan_tarih = str(veri.get("imar_plan_tarihi", "")).strip()
+    ada = str(veri.get("ada", "")).strip()
+    parsel = str(veri.get("parsel", "")).strip()
+    lejant = veri.get("imar_lejanti", "-")
+    nizam = veri.get("insaat_nizami", "-")
+    hmax = veri.get("hmax", "-")
+    if im_tarih and im_sayi and not str(veri.get("imar_aciklama", "")).strip():
+        veri["imar_aciklama"] = f"{belediye} İmar ve Şehircilik Müdürlüğü arşiv dosyasında yer alan {im_tarih} tarih ve {im_sayi} sayılı imar durumu belgesine göre değerleme konusu taşınmazın yer aldığı {ada} ada {parsel} parsel, {plan_tarih} onay tarihli imar planı kapsamında \"{lejant.title()}, {nizam.title()}, {hmax.lower()}\" yapılaşma koşullarına sahiptir. Mevcut yapı imar durumuna uygundur."
+
+    taranan = f"{veri.get('beyanlar_metni','')} {veri.get('serhler_metni','')} {veri.get('irtifaklar_metni','')} {veri.get('rehinler_metni','')} {veri.get('edinme_sebebi','')} {veri.get('yapi_kayit_metni','')}".lower()
+    hisse = str(veri.get("hisse_orani", "1/1")).strip()
+    if hisse and hisse not in ["1/1", "1", "tam", ""]:
+        taranan += " hisseli"
+
+    satis_idx = 0
+    yasal_ok = True
+    rbt = "YOK"
+    notlar = []
+    maddeler = []
+
+    for kural in EMINEVIM_MATRIS:
