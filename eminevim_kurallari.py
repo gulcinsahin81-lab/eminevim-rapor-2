@@ -27,7 +27,33 @@ def tutar_yaz(t):
         return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " TL"
     except Exception: return (s + " TL") if s else ""
 
-def listeleri_cevir(v):
+def ruhsat_olustur(v, bel):
+    r_list = v.get("ruhsatlar_listesi")
+    if not isinstance(r_list, list) or not r_list:
+        return str(v.get("ruhsat_metni", "")).strip() or f"{bel} İmar Müdürlüğü arşivinde yapı ruhsatı belgesine rastlanmamıştır."
+    if len(r_list) == 1:
+        r = r_list[0]
+        son_t = r.get("tarih", "")
+        blk = f" ({v.get('blok')} Blok)" if str(v.get("blok", "")).strip() not in ["", "-"] else ""
+        m = f"{bel} İmar Müdürlüğünde yapılan incelemelerde ana yapı{blk} için düzenlenmiş {son_t} tarih ve {r.get('no','')} sayı numaralı {r.get('tur','yeni yapı').lower()} ruhsatı belgesi bulunmaktadır."
+        if r.get("kat_detay"): m += f" Ruhsata göre yapı {r.get('kat_detay')} olmak üzere toplam {r.get('bb_sayisi','')} adet bağımsız bölüm içermektedir."
+        if r.get("sinif") or r.get("alan"):
+            gec = f" ve ruhsat geçerlilik tarihi {r.get('gecerlilik')}" if r.get("gecerlilik") else ""
+            m += f" Ruhsatta yapı sınıfı {r.get('sinif','-')}, toplam yapı inşaat alanı {r.get('alan','-')} m²{gec} olarak belirtilmiştir."
+    else:
+        parca = [f"{r.get('tarih','')} tarih ve {r.get('no','')} sayılı {r.get('tur','yapı')} ruhsatı" for r in r_list if r.get("tarih")]
+        son_t = r_list[-1].get("tarih", "")
+        m = f"{bel} İmar Müdürlüğünde yapılan incelemelerde ana taşınmaza ait {', '.join(parca)} bulunmaktadır."
+    if not str(v.get("iskan_tarihi", "")).strip() and son_t:
+        try:
+            rdt = datetime.strptime(son_t, "%d.%m.%Y")
+            if (datetime.now() - rdt).days > 1826:
+                bitis = rdt.replace(year=rdt.year + 5).strftime("%d.%m.%Y")
+                m += f" {son_t} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) dolmuş olmakla birlikte inşaatın tamamlandığı ve olumsuz tutanak bulunmadığı tespit edilmiştir (Eminevim Şartnamesi Md. 113)."
+        except Exception: pass
+    return m
+
+def sartname_denetle(v):
     for key, hedef, bos in [("beyanlar_listesi", "beyanlar_metni", "- Herhangi bir Beyan Kaydı bulunmamaktadır."), ("serhler_listesi", "serhler_metni", "- Herhangi bir Şerh Kaydı bulunmamaktadır."), ("irtifaklar_listesi", "irtifaklar_metni", "- Herhangi bir İrtifak Kaydı bulunmamaktadır.")]:
         if isinstance(v.get(key), list):
             satir = list(dict.fromkeys([f"- {str(x.get('aciklama','')).strip()} – {x.get('tarih','')} tarih {x.get('yevmiye','')} yevmiye".strip(" –") for x in v[key] if str(x.get("aciklama","")).strip()]))
@@ -35,10 +61,6 @@ def listeleri_cevir(v):
     if isinstance(v.get("ipotekler_listesi"), list):
         satir = list(dict.fromkeys([f"- {x.get('alacakli','').strip()} lehine {x.get('tarih','')} tarih {x.get('yevmiye','')} yevmiye numaralı {str(x.get('derece','1')).split('/')[0].strip()}. derece {tutar_yaz(x.get('bedel',''))} bedelli ipotek vardır." for x in v["ipotekler_listesi"] if str(x.get("alacakli","")).strip()]))
         v["rehinler_metni"] = "\n".join(satir) if satir else "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır."
-    return v
-
-def sartname_denetle(v):
-    v = listeleri_cevir(v)
     ykb = str(v.get("yapi_kayit_metni", "")).lower()
     ykb_temiz = "" if ("bulunmamaktadır" in ykb or "yoktur" in ykb) else ykb
     metin = f"{v.get('beyanlar_metni','')} {v.get('serhler_metni','')} {v.get('irtifaklar_metni','')} {v.get('rehinler_metni','')} {v.get('edinme_sebebi','')} {ykb_temiz}".lower()
