@@ -1,6 +1,10 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from docxtpl import DocxTemplate
+from google import genai
+from google.genai import types
+import cgi
+import json
 import traceback
 import os
 
@@ -8,19 +12,22 @@ HTML_ARAYUZ = """<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Eminevim Otomatik Değerleme Raporu</title>
+    <title>Eminevim AI Değerleme Raporu</title>
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
-        .container { max-width: 900px; margin: auto; background: white; padding: 25px 35px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .container { max-width: 920px; margin: auto; background: white; padding: 25px 35px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
         h2 { color: #004d25; border-bottom: 2px solid #009245; padding-bottom: 10px; }
         h3 { color: #009245; margin-top: 25px; margin-bottom: 10px; font-size: 15px; border-left: 4px solid #009245; padding-left: 8px; }
+        .ocr-box { background: #f1f8f4; border: 2px dashed #009245; padding: 18px; border-radius: 8px; margin-bottom: 20px; }
         .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
         label { display: block; font-size: 12px; font-weight: bold; color: #444; margin-bottom: 4px; }
         input, textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 13px; }
         .btn { background: #004d25; color: white; border: none; padding: 14px 25px; font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 25px; }
         .btn:hover { background: #007336; }
+        .btn-ai { background: #009245; color: white; border: none; padding: 10px 18px; font-size: 13px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 10px; }
         .ozet-kutu { background: #e8f5e9; padding: 12px; border-radius: 6px; margin-top: 10px; font-weight: bold; color: #004d25; }
+        #durum_mesaji { font-size: 13px; font-weight: bold; margin-top: 10px; color: #004d25; }
     </style>
     <script>
         function hesapla() {
@@ -41,11 +48,58 @@ HTML_ARAYUZ = """<!DOCTYPE html>
             document.getElementById('canli_ozet').innerText = 
                 "Piyasa Değeri: " + piyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
         }
+
+        async function belgeleriOku() {
+            const fileInput = document.getElementById('belgeler');
+            if (!fileInput.files.length) {
+                alert("Lütfen önce WebTapu, Ruhsat veya EKB dosyalarını seçin.");
+                return;
+            }
+            const durum = document.getElementById('durum_mesaji');
+            durum.style.color = "#d97706";
+            durum.innerText = "⏳ Yapay Zeka belgeleri okuyor ve kutucukları dolduruyor, lütfen bekleyin (10-15 sn)...";
+
+            const formData = new FormData();
+            for (let i = 0; i < fileInput.files.length; i++) {
+                formData.append("files", fileInput.files[i]);
+            }
+
+            try {
+                const response = await fetch("/ocr-oku", { method: "POST", body: formData });
+                const data = await response.json();
+                if (data.error) {
+                    durum.style.color = "red";
+                    durum.innerText = "Hata: " + data.error;
+                    return;
+                }
+                for (const [key, val] of Object.entries(data)) {
+                    const el = document.getElementsByName(key)[0];
+                    if (el && val) {
+                        el.value = val;
+                        el.style.backgroundColor = "#ecfdf5";
+                    }
+                }
+                hesapla();
+                durum.style.color = "#004d25";
+                durum.innerText = "✅ Belgeler başarıyla okundu ve ilgili kutucuklar otomatik dolduruldu!";
+            } catch (err) {
+                durum.style.color = "red";
+                durum.innerText = "Bağlantı hatası: " + err;
+            }
+        }
     </script>
 </head>
 <body>
 <div class="container">
-    <h2>EMİNEVİM — Akıllı Değerleme Raporu Oluşturucu</h2>
+    <h2>EMİNEVİM — AI Destekli Değerleme Raporu Oluşturucu</h2>
+
+    <div class="ocr-box">
+        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS), Yapı Ruhsatı, İskan ve EKB Belgelerini Yükleyin (PDF veya Görsel):</label>
+        <input type="file" id="belgeler" multiple accept=".pdf,.png,.jpg,.jpeg" style="margin-top:8px; background:white;">
+        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Belgeleri Yapay Zeka ile Oku ve Formu Doldur</button>
+        <div id="durum_mesaji"></div>
+    </div>
+
     <form action="/rapor-uret" method="post">
         <h3>1. Müşteri ve Rapor Kimlik Bilgileri</h3>
         <div class="grid">
@@ -59,20 +113,20 @@ HTML_ARAYUZ = """<!DOCTYPE html>
 
         <h3>2. Tapu ve Konum Bilgileri</h3>
         <div class="grid">
-            <div><label>İl</label><input type="text" name="il" value="İZMİR" required></div>
-            <div><label>İlçe</label><input type="text" name="ilce" value="KONAK" required></div>
-            <div><label>Mahalle</label><input type="text" name="mahalle" value="2. AZİZİYE" required></div>
-            <div><label>Ada No</label><input type="text" name="ada" value="7329" required></div>
-            <div><label>Parsel No</label><input type="text" name="parsel" value="4" required></div>
-            <div><label>Parsel Alanı (m2)</label><input type="text" name="parsel_alani" value="812,10"></div>
-            <div><label>Blok</label><input type="text" name="blok" value="B"></div>
-            <div><label>Bağımsız Bölüm No</label><input type="text" name="bb_no" value="8"></div>
-            <div><label>Arsa Payı</label><input type="text" name="arsa_payi" value="33600/974520"></div>
-            <div><label>Taşınmaz ID</label><input type="text" name="tasinmaz_id" value="91572512"></div>
-            <div><label>UAVT No</label><input type="text" name="uavt_no" value="1060700562"></div>
-            <div><label>Malik ve Hisse</label><input type="text" name="malik_hisse" value="YASEMİN ÖZYILDIZ: Ufuk Kızı (1/1)"></div>
-            <div><label>Enlem</label><input type="text" name="enlem" value="38.403492"></div>
-            <div><label>Boylam</label><input type="text" name="boylam" value="27.130289"></div>
+            <div><label>İl</label><input type="text" name="il" required></div>
+            <div><label>İlçe</label><input type="text" name="ilce" required></div>
+            <div><label>Mahalle</label><input type="text" name="mahalle" required></div>
+            <div><label>Ada No</label><input type="text" name="ada" required></div>
+            <div><label>Parsel No</label><input type="text" name="parsel" required></div>
+            <div><label>Parsel Alanı (m2)</label><input type="text" name="parsel_alani"></div>
+            <div><label>Blok</label><input type="text" name="blok"></div>
+            <div><label>Bağımsız Bölüm No</label><input type="text" name="bb_no"></div>
+            <div><label>Arsa Payı</label><input type="text" name="arsa_payi"></div>
+            <div><label>Taşınmaz ID</label><input type="text" name="tasinmaz_id"></div>
+            <div><label>UAVT No</label><input type="text" name="uavt_no"></div>
+            <div><label>Malik ve Hisse</label><input type="text" name="malik_hisse"></div>
+            <div><label>Enlem</label><input type="text" name="enlem"></div>
+            <div><label>Boylam</label><input type="text" name="boylam"></div>
         </div>
 
         <h3>3. Alan ve Değer Hesaplama</h3>
@@ -109,33 +163,16 @@ class RaporHandler(BaseHTTPRequestHandler):
         self.wfile.write(HTML_ARAYUZ.encode("utf-8"))
 
     def do_POST(self):
-        try:
-            content_length = int(self.headers["Content-Length"])
-            post_data = self.rfile.read(content_length).decode("utf-8")
-            form = {k: v[0] for k, v in parse_qs(post_data, keep_blank_values=True).items()}
+        if self.path == "/ocr-oku":
+            try:
+                api_key = os.environ.get("GEMINI_API_KEY")
+                if not api_key:
+                    raise ValueError("Render Environment ayarlarında GEMINI_API_KEY tanımlı değil!")
 
-            doc = DocxTemplate("sablon.docx")
-            form["musteri_bilgisi"] = f"{form.get('musteri_adi', '')}-{form.get('musteri_basvuru_no', '')}"
-            
-            dosya_adi = f"Rapor_{form.get('ada', '0')}_{form.get('parsel', '0')}_BB{form.get('bb_no', '0')}.docx"
-            doc.render(form)
-            doc.save(dosya_adi)
+                form = cgi.FieldStorage(
+                    fp=self.rfile,
+                    headers=self.headers,
+                    environ={"REQUEST_METHOD": "POST", "CONTENT_TYPE": self.headers["Content-Type"]}
+                )
 
-            with open(dosya_adi, "rb") as f:
-                dosya_icerik = f.read()
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            self.send_header("Content-Disposition", f'attachment; filename="{dosya_adi}"')
-            self.end_headers()
-            self.wfile.write(dosya_icerik)
-
-        except Exception:
-            hata = traceback.format_exc()
-            self.send_response(500)
-            self.send_header("Content-type", "text/html; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(f"<h2 style='color:red'>Şablon Hatası:</h2><pre>{hata}</pre>".encode("utf-8"))
-
-port = int(os.environ.get("PORT", 10000))
-HTTPServer(("0.0.0.0", port), RaporHandler).serve_forever()
+                client = genai.Client(api_key=api_key)
