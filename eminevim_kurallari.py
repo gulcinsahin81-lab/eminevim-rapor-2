@@ -1,4 +1,3 @@
-# eminevim_kurallari.py — Eminevim 121 Maddelik Değerleme Şartnamesi Kural Motoru
 from datetime import datetime
 
 EMINEVIM_TAKYIDAT_MATRISI = [
@@ -51,7 +50,6 @@ EMINEVIM_TAKYIDAT_MATRISI = [
 SATIS_ONCELIK_SIRASI = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
 
 def ruhsat_suresi_analiz_et(veri: dict):
-    """Eminevim Sartnamesi Madde 113 ve 114 geregi 5 yillik ruhsat suresini denetler."""
     r_tarih_str = str(veri.get("ruhsat_tarihi", "")).strip()
     i_tarih_str = str(veri.get("iskan_tarihi", "")).strip()
     insaat_durumu = str(veri.get("insaat_tamamlandi_mi", "EVET")).strip()
@@ -73,13 +71,11 @@ def ruhsat_suresi_analiz_et(veri: dict):
         else:
             if insaat_durumu == "HAYIR":
                 yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır (Eminevim Şartnamesi Md. 114)."
-                kural = {"madde": 114, "yasal_deger": False, "satis": "Satışı Zor", "rbt": "VAR",
-                         "zorunlu_not": "Ruhsat süresi dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır; bu nedenle Yasal Durum Değeri verilmemiştir (Md. 114)."}
+                kural = {"madde": 114, "yasal_deger": False, "satis": "Satışı Zor", "rbt": "VAR", "zorunlu_not": "Ruhsat süresi dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır; bu nedenle Yasal Durum Değeri verilmemiştir (Md. 114)."}
                 return yorum, kural
             else:
                 yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olmakla birlikte; inşaatın tamamlandığı, oturumun başladığı ve yapı denetim/belediye arşivinde olumsuz bir tutanak bulunmadığı tespit edilmiştir (Eminevim Şartnamesi Md. 113)."
-                kural = {"madde": 113, "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK",
-                         "zorunlu_not": "Ruhsat süresi dolmuş ancak inşaat tamamlanmış, oturum başlamış ve olumsuz tutanak bulunmadığından Yasal Durum Değeri takdir edilmiştir (Md. 113)."}
+                kural = {"madde": 113, "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": "Ruhsat süresi dolmuş ancak inşaat tamamlanmış, oturum başlamış ve olumsuz tutanak bulunmadığından Yasal Durum Değeri takdir edilmiştir (Md. 113)."}
                 return yorum, kural
     except Exception:
         return "Ruhsat tarihi formatı (GG.AA.YYYY) kontrol edilmelidir.", None
@@ -118,7 +114,6 @@ def eminevim_sartname_denetle(veri: dict) -> dict:
             if kural["zorunlu_not"] and kural["zorunlu_not"] not in zorunlu_notlar:
                 zorunlu_notlar.append(kural["zorunlu_not"])
 
-    # Ruhsat suresi kontrolu (Madde 113 & 114)
     ruhsat_yorumu, ruhsat_kural = ruhsat_suresi_analiz_et(veri)
     veri["ruhsat_suresi_yorumu"] = ruhsat_yorumu
     if ruhsat_kural:
@@ -129,3 +124,8 @@ def eminevim_sartname_denetle(veri: dict) -> dict:
             rbt_durumu = "VAR"
         satis_idx = SATIS_ONCELIK_SIRASI.index(ruhsat_kural["satis"])
         if satis_idx > en_kotu_satis_index:
+            en_kotu_satis_index = satis_idx
+        if ruhsat_kural["zorunlu_not"] not in zorunlu_notlar:
+            zorunlu_notlar.append(ruhsat_kural["zorunlu_not"])
+
+    if "terkin" in taranacak_metin and rbt_durumu == "YOK":
