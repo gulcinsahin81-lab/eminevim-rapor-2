@@ -1,4 +1,5 @@
-# eminevim_kurallari.py — Eminevim Değerleme Şartnamesi Kural Motoru
+# eminevim_kurallari.py — Eminevim 121 Maddelik Değerleme Şartnamesi Kural Motoru
+from datetime import datetime
 
 EMINEVIM_TAKYIDAT_MATRISI = [
     {"madde": 1, "anahtar": ["yönetim planı", "eklenti"], "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": ""},
@@ -49,6 +50,40 @@ EMINEVIM_TAKYIDAT_MATRISI = [
 
 SATIS_ONCELIK_SIRASI = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
 
+def ruhsat_suresi_analiz_et(veri: dict):
+    """Eminevim Sartnamesi Madde 113 ve 114 geregi 5 yillik ruhsat suresini denetler."""
+    r_tarih_str = str(veri.get("ruhsat_tarihi", "")).strip()
+    i_tarih_str = str(veri.get("iskan_tarihi", "")).strip()
+    insaat_durumu = str(veri.get("insaat_tamamlandi_mi", "EVET")).strip()
+
+    if not r_tarih_str:
+        return "Ruhsat belgesi bulunmadığından süre hesabı yapılamamıştır.", None
+
+    if i_tarih_str:
+        return f"Yapı {i_tarih_str} tarihinde Yapı Kullanma İzin Belgesi (İskan) almış olduğundan 5 yıllık yasal ruhsat süresi içinde tamamlanmıştır.", None
+
+    try:
+        ruhsat_dt = datetime.strptime(r_tarih_str, "%d.%m.%Y")
+        bugun = datetime.now()
+        gecen_gun = (bugun - ruhsat_dt).days
+        bitis_tarihi = ruhsat_dt.replace(year=ruhsat_dt.year + 5).strftime("%d.%m.%Y")
+
+        if gecen_gun <= 1826:
+            return f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal geçerlilik süresi ({bitis_tarihi} tarihine kadar) henüz dolmamıştır.", None
+        else:
+            if insaat_durumu == "HAYIR":
+                yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır (Eminevim Şartnamesi Md. 114)."
+                kural = {"madde": 114, "yasal_deger": False, "satis": "Satışı Zor", "rbt": "VAR",
+                         "zorunlu_not": "Ruhsat süresi dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır; bu nedenle Yasal Durum Değeri verilmemiştir (Md. 114)."}
+                return yorum, kural
+            else:
+                yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olmakla birlikte; inşaatın tamamlandığı, oturumun başladığı ve yapı denetim/belediye arşivinde olumsuz bir tutanak bulunmadığı tespit edilmiştir (Eminevim Şartnamesi Md. 113)."
+                kural = {"madde": 113, "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK",
+                         "zorunlu_not": "Ruhsat süresi dolmuş ancak inşaat tamamlanmış, oturum başlamış ve olumsuz tutanak bulunmadığından Yasal Durum Değeri takdir edilmiştir (Md. 113)."}
+                return yorum, kural
+    except Exception:
+        return "Ruhsat tarihi formatı (GG.AA.YYYY) kontrol edilmelidir.", None
+
 def eminevim_sartname_denetle(veri: dict) -> dict:
     taranacak_metin = (
         f"{veri.get('beyanlar_metni', '')} "
@@ -56,7 +91,8 @@ def eminevim_sartname_denetle(veri: dict) -> dict:
         f"{veri.get('irtifaklar_metni', '')} "
         f"{veri.get('rehinler_metni', '')} "
         f"{veri.get('edinme_sebebi', '')} "
-        f"{veri.get('ana_tasinmaz_vasfi', '')}"
+        f"{veri.get('ana_tasinmaz_vasfi', '')} "
+        f"{veri.get('yapi_kayit_metni', '')}"
     ).lower()
 
     en_kotu_satis_index = 0
@@ -82,17 +118,14 @@ def eminevim_sartname_denetle(veri: dict) -> dict:
             if kural["zorunlu_not"] and kural["zorunlu_not"] not in zorunlu_notlar:
                 zorunlu_notlar.append(kural["zorunlu_not"])
 
-    if "terkin" in taranacak_metin and rbt_durumu == "YOK":
-        zorunlu_notlar.append("Kısıtlayıcı kaydın terkin edilmiş olması nedeniyle taşınmaz Satılabilir niteliktedir.")
-
-    veri["satis_kabiliyeti"] = SATIS_ONCELIK_SIRASI[en_kotu_satis_index]
-    veri["yasal_deger_verilir_mi"] = "EVET" if yasal_deger_verilir else "HAYIR"
-    veri["rbt_durumu"] = rbt_durumu
-    veri["sartname_zorunlu_notlar"] = " ".join(zorunlu_notlar)
-    veri["tetiklenen_sartname_maddeleri"] = ", ".join(tetiklenen_maddeler) if tetiklenen_maddeler else "Standart (Temiz Kayıt)"
-
-    if not yasal_deger_verilir:
-        veri["yasal_piyasa_degeri"] = "0"
-        veri["yasal_acil_satis_degeri"] = "0"
-
-    return veri
+    # Ruhsat suresi kontrolu (Madde 113 & 114)
+    ruhsat_yorumu, ruhsat_kural = ruhsat_suresi_analiz_et(veri)
+    veri["ruhsat_suresi_yorumu"] = ruhsat_yorumu
+    if ruhsat_kural:
+        tetiklenen_maddeler.append(f"Madde {ruhsat_kural['madde']}")
+        if not ruhsat_kural["yasal_deger"]:
+            yasal_deger_verilir = False
+        if ruhsat_kural["rbt"] == "VAR":
+            rbt_durumu = "VAR"
+        satis_idx = SATIS_ONCELIK_SIRASI.index(ruhsat_kural["satis"])
+        if satis_idx > en_kotu_satis_index:
