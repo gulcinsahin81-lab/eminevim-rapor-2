@@ -126,6 +126,6 @@ def eminevim_sartname_denetle(veri: dict) -> dict:
         if satis_idx > en_kotu_satis_index:
             en_kotu_satis_index = satis_idx
         if ruhsat_kural["zorunlu_not"] not in zorunlu_notlar:
-            zorunlu_notlar.append(ruhsat_kural["zorunlu_not"])
+                zorunlu_notlar.append(ruhsat_kural["zorunlu_not"])
 
     if "terkin" in taranacak_metin and rbt_durumu == "YOK":
