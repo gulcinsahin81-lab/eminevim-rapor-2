@@ -168,8 +168,7 @@ class RaporHandler(BaseHTTPRequestHandler):
             try:
                 api_key = os.environ.get("GEMINI_API_KEY")
                 if not api_key:
-                    raise ValueError("Render Environment ayarlarında GEMINI_API_KEY tanımlı değil!")
+                    raise ValueError("Render Environment ayarlarinda GEMINI_API_KEY tanimli degil!")
 
                 content_length = int(self.headers["Content-Length"])
                 raw_body = self.rfile.read(content_length)
-                raw_message = f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode("utf-8") + raw_body
