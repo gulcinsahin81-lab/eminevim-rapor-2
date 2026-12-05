@@ -20,11 +20,20 @@
         #durum_mesaji { font-size: 13px; font-weight: bold; margin-top: 10px; color: #004d25; }
     </style>
     <script>
+        function setVal(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        }
         function hesapla() {
-            let alan = parseFloat(document.getElementById('brut_alan').value) || 0;
-            let birim = parseFloat(document.getElementById('birim_deger').value) || 0;
-            let birimKira = parseFloat(document.getElementById('birim_kira').value) || 0;
-            let yasalVerilir = document.getElementById('yasal_deger_verilir_mi').value;
+            const alanEl = document.getElementById('brut_alan');
+            const birimEl = document.getElementById('birim_deger');
+            const kiraEl = document.getElementById('birim_kira');
+            const yasalEl = document.getElementById('yasal_deger_verilir_mi');
+
+            let alan = alanEl ? (parseFloat(alanEl.value) || 0) : 0;
+            let birim = birimEl ? (parseFloat(birimEl.value) || 0) : 0;
+            let birimKira = kiraEl ? (parseFloat(kiraEl.value) || 0) : 0;
+            let yasalVerilir = yasalEl ? yasalEl.value : "EVET";
 
             let piyasa = Math.round(alan * birim);
             let acil = Math.round(piyasa * 0.90);
@@ -33,20 +42,22 @@
             let aylikKira = Math.round(alan * birimKira);
             let yillikKira = aylikKira * 12;
 
-            document.getElementById('piyasa_degeri').value = piyasa.toLocaleString('tr-TR');
-            document.getElementById('acil_satis_degeri').value = acil.toLocaleString('tr-TR');
-            document.getElementById('yasal_piyasa_degeri').value = yasalPiyasa.toLocaleString('tr-TR');
-            document.getElementById('yasal_acil_satis_degeri').value = yasalAcil.toLocaleString('tr-TR');
-            document.getElementById('aylik_kira').value = aylikKira.toLocaleString('tr-TR');
-            document.getElementById('yillik_kira').value = yillikKira.toLocaleString('tr-TR');
+            setVal('piyasa_degeri', piyasa.toLocaleString('tr-TR'));
+            setVal('acil_satis_degeri', acil.toLocaleString('tr-TR'));
+            setVal('yasal_piyasa_degeri', yasalPiyasa.toLocaleString('tr-TR'));
+            setVal('yasal_acil_satis_degeri', yasalAcil.toLocaleString('tr-TR'));
+            setVal('aylik_kira', aylikKira.toLocaleString('tr-TR'));
+            setVal('yillik_kira', yillikKira.toLocaleString('tr-TR'));
 
-            document.getElementById('canli_ozet').innerText = 
-                "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
+            const ozetEl = document.getElementById('canli_ozet');
+            if (ozetEl) {
+                ozetEl.innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
+            }
         }
 
         async function belgeleriOku() {
             const fileInput = document.getElementById('belgeler');
-            if (!fileInput.files.length) { alert("Lütfen önce TAKBİS belgesini seçin."); return; }
+            if (!fileInput || !fileInput.files.length) { alert("Lütfen önce TAKBİS belgesini seçin."); return; }
             const durum = document.getElementById('durum_mesaji');
             durum.style.color = "#d97706";
             durum.innerText = "⏳ Yapay Zeka TAKBİS belgesini okuyor ve Eminevim Şartnamesine göre denetliyor (10 sn)...";
@@ -63,14 +74,15 @@
                         if (val !== "") el.style.backgroundColor = "#ecfdf5";
                     }
                 }
-                // RBT VAR ise sartname kutusunu kirmizi uyari rengine cevir
                 const sBox = document.getElementById('sartname_panel');
-                if (data.rbt_durumu === "VAR") {
-                    sBox.style.backgroundColor = "#fef2f2";
-                    sBox.style.borderColor = "#dc2626";
-                } else {
-                    sBox.style.backgroundColor = "#ecfdf5";
-                    sBox.style.borderColor = "#059669";
+                if (sBox) {
+                    if (data.rbt_durumu === "VAR") {
+                        sBox.style.backgroundColor = "#fef2f2";
+                        sBox.style.borderColor = "#dc2626";
+                    } else {
+                        sBox.style.backgroundColor = "#ecfdf5";
+                        sBox.style.borderColor = "#059669";
+                    }
                 }
                 hesapla();
                 durum.style.color = "#004d25";
@@ -136,8 +148,3 @@
             <div><label>Eklentisi</label><input type="text" name="eklenti" value="-"></div>
         </div>
 
-        <!-- EMİNEVİM ŞARTNAME DENETİM PANELİ -->
-        <div class="sartname-box" id="sartname_panel">
-            <label style="font-size:13px; color:#92400e; margin-bottom:8px;">⚖️ EMİNEVİM ŞARTNAME KABULLERİ (OTOMATİK DENETİM SONUCU)</label>
-            <div class="grid">
-                <div>
