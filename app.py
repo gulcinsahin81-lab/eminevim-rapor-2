@@ -32,7 +32,7 @@ class RaporHandler(BaseHTTPRequestHandler):
                 for part in msg.iter_parts():
                     if part.get_filename():
                         icerik.append(types.Part.from_bytes(data=part.get_payload(decode=True), mime_type=part.get_content_type() or "application/pdf"))
-                res = client.models.generate_content(model="gemini-2.5-flash", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
+                res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.end_headers()
