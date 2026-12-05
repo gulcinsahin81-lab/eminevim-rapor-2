@@ -5,7 +5,7 @@
     <title>Eminevim AI Değerleme Raporu</title>
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
-        .container { max-width: 980px; margin: auto; background: white; padding: 25px 35px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px 35px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
         h2 { color: #004d25; border-bottom: 2px solid #009245; padding-bottom: 10px; }
         h3 { color: #009245; margin-top: 25px; margin-bottom: 10px; font-size: 15px; border-left: 4px solid #009245; padding-left: 8px; }
         .ocr-box { background: #f1f8f4; border: 2px dashed #009245; padding: 18px; border-radius: 8px; margin-bottom: 20px; }
@@ -20,47 +20,30 @@
         #durum_mesaji { font-size: 13px; font-weight: bold; margin-top: 10px; color: #004d25; }
     </style>
     <script>
-        function setVal(id, val) {
-            const el = document.getElementById(id);
-            if (el) el.value = val;
-        }
+        function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
         function hesapla() {
-            const alanEl = document.getElementById('brut_alan');
-            const birimEl = document.getElementById('birim_deger');
-            const kiraEl = document.getElementById('birim_kira');
-            const yasalEl = document.getElementById('yasal_deger_verilir_mi');
-
-            let alan = alanEl ? (parseFloat(alanEl.value) || 0) : 0;
-            let birim = birimEl ? (parseFloat(birimEl.value) || 0) : 0;
-            let birimKira = kiraEl ? (parseFloat(kiraEl.value) || 0) : 0;
-            let yasalVerilir = yasalEl ? yasalEl.value : "EVET";
-
+            let alan = parseFloat(document.getElementById('brut_alan').value) || 0;
+            let birim = parseFloat(document.getElementById('birim_deger').value) || 0;
+            let birimKira = parseFloat(document.getElementById('birim_kira').value) || 0;
+            let yasalVerilir = document.getElementById('yasal_deger_verilir_mi').value;
             let piyasa = Math.round(alan * birim);
             let acil = Math.round(piyasa * 0.90);
             let yasalPiyasa = (yasalVerilir === "HAYIR") ? 0 : piyasa;
             let yasalAcil = (yasalVerilir === "HAYIR") ? 0 : acil;
-            let aylikKira = Math.round(alan * birimKira);
-            let yillikKira = aylikKira * 12;
-
             setVal('piyasa_degeri', piyasa.toLocaleString('tr-TR'));
             setVal('acil_satis_degeri', acil.toLocaleString('tr-TR'));
             setVal('yasal_piyasa_degeri', yasalPiyasa.toLocaleString('tr-TR'));
             setVal('yasal_acil_satis_degeri', yasalAcil.toLocaleString('tr-TR'));
-            setVal('aylik_kira', aylikKira.toLocaleString('tr-TR'));
-            setVal('yillik_kira', yillikKira.toLocaleString('tr-TR'));
-
-            const ozetEl = document.getElementById('canli_ozet');
-            if (ozetEl) {
-                ozetEl.innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
-            }
+            setVal('aylik_kira', Math.round(alan * birimKira).toLocaleString('tr-TR'));
+            setVal('yillik_kira', (Math.round(alan * birimKira) * 12).toLocaleString('tr-TR'));
+            document.getElementById('canli_ozet').innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
         }
-
         async function belgeleriOku() {
             const fileInput = document.getElementById('belgeler');
-            if (!fileInput || !fileInput.files.length) { alert("Lütfen önce TAKBİS belgesini seçin."); return; }
+            if (!fileInput.files.length) { alert("Lütfen önce belgeleri seçin."); return; }
             const durum = document.getElementById('durum_mesaji');
             durum.style.color = "#d97706";
-            durum.innerText = "⏳ Yapay Zeka TAKBİS belgesini okuyor ve Eminevim Şartnamesine göre denetliyor (10 sn)...";
+            durum.innerText = "⏳ Yapay Zeka tüm belgeleri (TAKBİS, Ruhsat, İskan, EKB, İmar) okuyor (15-20 sn)...";
             const formData = new FormData();
             for (let i = 0; i < fileInput.files.length; i++) { formData.append("files", fileInput.files[i]); }
             try {
@@ -76,17 +59,12 @@
                 }
                 const sBox = document.getElementById('sartname_panel');
                 if (sBox) {
-                    if (data.rbt_durumu === "VAR") {
-                        sBox.style.backgroundColor = "#fef2f2";
-                        sBox.style.borderColor = "#dc2626";
-                    } else {
-                        sBox.style.backgroundColor = "#ecfdf5";
-                        sBox.style.borderColor = "#059669";
-                    }
+                    sBox.style.backgroundColor = (data.rbt_durumu === "VAR") ? "#fef2f2" : "#ecfdf5";
+                    sBox.style.borderColor = (data.rbt_durumu === "VAR") ? "#dc2626" : "#059669";
                 }
                 hesapla();
                 durum.style.color = "#004d25";
-                durum.innerText = "✅ TAKBİS okundu ve Eminevim 121 Maddelik Şartname denetimi tamamlandı!";
+                durum.innerText = "✅ Tüm resmi belgeler okundu, şartname denetimi tamamlandı!";
             } catch (err) { durum.style.color = "red"; durum.innerText = "Bağlantı hatası: " + err; }
         }
     </script>
@@ -95,9 +73,9 @@
 <div class="container">
     <h2>EMİNEVİM — AI & Şartname Denetimli Değerleme Raporu</h2>
     <div class="ocr-box">
-        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS) Belgesini Yükleyin (PDF veya Görsel):</label>
+        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS), Yapı Ruhsatı, İskan, EKB ve İmar Belgelerini Çoklu Seçip Yükleyin:</label>
         <input type="file" id="belgeler" multiple accept=".pdf,.png,.jpg,.jpeg" style="margin-top:8px; background:white;">
-        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ TAKBİS Belgesini Oku ve Şartnameye Göre Denetle</button>
+        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Şartnameye Göre Denetle</button>
         <div id="durum_mesaji"></div>
     </div>
 
@@ -148,3 +126,8 @@
             <div><label>Eklentisi</label><input type="text" name="eklenti" value="-"></div>
         </div>
 
+        <h3>4.1 Resmi Evraklar (Ruhsat, İskan, Proje, EKB)</h3>
+        <div class="grid-2">
+            <div><label>Yapı Ruhsatı Metni</label><textarea name="ruhsat_metni" rows="3"></textarea></div>
+            <div><label>Yapı Kullanma İzin Belgesi (İskan) Metni</label><textarea name="iskan_metni" rows="3"></textarea></div>
+            <div><label>Mimari Proje Metni</label><textarea name="mimari_proje_metni" rows="3"></textarea></div>
