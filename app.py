@@ -1,4 +1,3 @@
-docxtpl
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from docxtpl import DocxTemplate
@@ -138,5 +137,5 @@ class RaporHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(f"<h2 style='color:red'>Şablon Hatası:</h2><pre>{hata}</pre>".encode("utf-8"))
 
-port = int(os.environ.get("PORT", 7860))
+port = int(os.environ.get("PORT", 10000))
 HTTPServer(("0.0.0.0", port), RaporHandler).serve_forever()
