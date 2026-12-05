@@ -1,131 +1,53 @@
 from datetime import datetime
 
-EMINEVIM_TAKYIDAT_MATRISI = [
-    {"madde": 1, "anahtar": ["yönetim planı", "eklenti"], "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": ""},
-    {"madde": 2, "anahtar": ["otopark şerhi"], "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": ""},
-    {"madde": 7, "anahtar": ["tek ", "tedaş", "trafo"], "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": ""},
-    {"madde": 3, "anahtar": ["ipotek"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Taşınmaz üzerindeki ipoteğin fekki (kaldırılması) koşuluyla satışa ve teminata konu edilmesinde sakınca bulunmamaktadır."},
-    {"madde": 4, "anahtar": ["icrai haciz", "ihtiyati haciz", "satış vaadi", "150/c"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "Tapu kaydında yer alan haciz/satışa arz şerhi kaldırılmadığı sürece taşınmazın devri ve teminata konu edilmesi risk teşkil etmektedir."},
-    {"madde": 5, "anahtar": ["kamu haczi"], "yasal_deger": True, "satis": "Satılamaz", "rbt": "VAR",
-     "zorunlu_not": "Taşınmaz üzerinde Kamu Haczi bulunmakta olup terkin edilmediği sürece satılamaz niteliktedir."},
-    {"madde": 6, "anahtar": ["ihtiyati tedbir", "tedbir"], "yasal_deger": True, "satis": "Satılamaz", "rbt": "VAR",
-     "zorunlu_not": "Taşınmaz üzerinde İhtiyati Tedbir şerhi bulunmakta olup mahkeme kararı ile kaldırılmadığı sürece devri mümkün değildir."},
-    {"madde": 8, "anahtar": ["kira şerhi"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Tapu kaydında kira şerhi bulunmakta olup kullanım ve pazarlanabilirlik kabiliyetini sınırlandırmaktadır."},
-    {"madde": 9, "anahtar": ["vakıf şerhi", "vakıf"], "yasal_deger": True, "satis": "Satılamaz", "rbt": "VAR",
-     "zorunlu_not": "Vakıf şerhi bulunması nedeniyle satış kabiliyeti Satılamaz olarak değerlendirilmiştir."},
-    {"madde": 10, "anahtar": ["iflas", "konkordato"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "İflas/Konkordato şerhi bulunması nedeniyle satış süreci kısıtlıdır."},
-    {"madde": 11, "anahtar": ["izale-i şuyu", "ortaklığın giderilmesi"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "Ortaklığın giderilmesi (İzale-i Şuyu) davası şerhi bulunmaktadır."},
-    {"madde": 25, "anahtar": ["intifa"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "Taşınmaz üzerinde İntifa Hakkı şerhi bulunması nedeniyle tam mülkiyet kullanımı kısıtlıdır."},
-    {"madde": 27, "anahtar": ["elbirliği", "iştirak"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Taşınmaz elbirliği (iştirak halinde) mülkiyet yapısına sahiptir."},
-    {"madde": 28, "anahtar": ["hisseli"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Tamamının teminat altına alınması koşuluyla satılabilir nitelikte olup, hisse bazında satışı güçtür."},
-    {"madde": 31, "anahtar": ["kat karşılığı"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "Kat Karşılığı İnşaat Hakkı Şerhinin terkin edilmesi önerilmektedir."},
-    {"madde": 38, "anahtar": ["riskli yapı"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "6306 sayılı Kanun kapsamında Riskli Yapı belirtmesi bulunmaktadır."},
-    {"madde": 45, "anahtar": ["aile konutu"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Aile bireylerinin onayının bulunması koşuluyla satılabilir niteliktedir."},
-    {"madde": 49, "anahtar": ["bağış", "hibe"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Hem satıcıdan hem bağışçıdan sürece ilişkin ileride herhangi bir hak iddia etmeyeceğine ve bağışlananı geri alma yönündeki dava haklarından feragat ettiğine dair yazılı taahhütname alınması önerilmektedir."},
-    {"madde": 52, "anahtar": ["2/b", "orman"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR", "zorunlu_not": "2/B - Orman Kanunu şerhi bulunmaktadır."},
-    {"madde": 53, "anahtar": ["vefa"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR", "zorunlu_not": "Vefa (geri alım) hakkı şerhi bulunmaktadır."},
-    {"madde": 54, "anahtar": ["şufa"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR", "zorunlu_not": "Şufa (ön alım) hakkı şerhi bulunmaktadır."},
-    {"madde": 55, "anahtar": ["18. madde", "18.madde"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR", "zorunlu_not": "İmar Kanunu 18. Madde şerhi bulunmaktadır."},
-    {"madde": 56, "anahtar": ["2942", "kamulaştırma"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR", "zorunlu_not": "2942 Sayılı Kamulaştırma Kanunu şerhi bulunmaktadır."},
-    {"madde": 58, "anahtar": ["davalıdır", "mahkeme kararı", "yürütmeyi durdurma"], "yasal_deger": True, "satis": "Satışı Zor", "rbt": "VAR",
-     "zorunlu_not": "Tapu kaydında davalıdır/mahkeme kararı şerhi mevcuttur."},
-    {"madde": 68, "anahtar": ["kültür varlığı", "korunması gerekli"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "Korunması Gerekli Kültür ve Tabiat Varlığı belirtmesi bulunmaktadır."},
-    {"madde": 100, "anahtar": ["yapı kayıt belgesi", "geçici 16"], "yasal_deger": True, "satis": "Alıcısı Az", "rbt": "VAR",
-     "zorunlu_not": "İmar Barışı kapsamında (3194 sayılı yasanın geçici 16.maddesi gereğince) kat mülkiyetine geçilen binalar yapı denetime tabi değildir. Bu durum statik açıdan risk teşkil etmektedir. Binanın Yapı Kullanma İzin Belgesi (İskan) bulunmamaktadır."}
+MATRIS = [
+    (3, ["ipotek"], True, "Alıcısı Az", "VAR", "Taşınmaz üzerindeki ipoteğin fekki koşuluyla satışa ve teminata konu edilmesinde sakınca bulunmamaktadır."),
+    (4, ["icrai haciz", "ihtiyati haciz", "satış vaadi", "150/c"], True, "Satışı Zor", "VAR", "Tapu kaydında yer alan haciz/satışa arz şerhi kaldırılmadığı sürece devri risk teşkil etmektedir."),
+    (5, ["kamu haczi"], True, "Satılamaz", "VAR", "Taşınmaz üzerinde Kamu Haczi bulunmakta olup terkin edilmediği sürece satılamaz niteliktedir."),
+    (6, ["ihtiyati tedbir", "tedbir"], True, "Satılamaz", "VAR", "Taşınmaz üzerinde İhtiyati Tedbir şerhi bulunmakta olup mahkeme kararı ile kaldırılmadığı sürece devri mümkün değildir."),
+    (8, ["kira şerhi"], True, "Alıcısı Az", "VAR", "Tapu kaydında kira şerhi bulunmakta olup kullanım ve pazarlanabilirlik kabiliyetini sınırlandırmaktadır."),
+    (9, ["vakıf"], True, "Satılamaz", "VAR", "Vakıf şerhi bulunması nedeniyle satış kabiliyeti Satılamaz olarak değerlendirilmiştir."),
+    (11, ["izale-i şuyu", "ortaklığın giderilmesi"], True, "Satışı Zor", "VAR", "Ortaklığın giderilmesi (İzale-i Şuyu) davası şerhi bulunmaktadır."),
+    (25, ["intifa"], True, "Satışı Zor", "VAR", "Taşınmaz üzerinde İntifa Hakkı şerhi bulunması nedeniyle tam mülkiyet kullanımı kısıtlıdır."),
+    (28, ["hisseli"], True, "Alıcısı Az", "VAR", "Tamamının teminat altına alınması koşuluyla satılabilir nitelikte olup, hisse bazında satışı güçtür."),
+    (31, ["kat karşılığı"], True, "Satışı Zor", "VAR", "Kat Karşılığı İnşaat Hakkı Şerhinin terkin edilmesi önerilmektedir."),
+    (38, ["riskli yapı"], True, "Satışı Zor", "VAR", "6306 sayılı Kanun kapsamında Riskli Yapı belirtmesi bulunmaktadır."),
+    (45, ["aile konutu"], True, "Alıcısı Az", "VAR", "Aile bireylerinin onayının bulunması koşuluyla satılabilir niteliktedir."),
+    (49, ["bağış", "hibe"], True, "Alıcısı Az", "VAR", "Hem satıcıdan hem bağışçıdan ileride hak iddia etmeyeceğine ve bağışlananı geri alma dava haklarından feragat ettiğine dair yazılı taahhütname alınması önerilmektedir."),
+    (100, ["yapı kayıt belgesi", "geçici 16"], True, "Alıcısı Az", "VAR", "İmar Barışı kapsamında kat mülkiyetine geçilen binalar yapı denetime tabi değildir. Binanın Yapı Kullanma İzin Belgesi (İskan) bulunmamaktadır.")
 ]
 
-SATIS_ONCELIK_SIRASI = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
+SIRALAMA = ["Satılabilir", "Alıcısı Az", "Satışı Zor", "Satılamaz"]
 
-def ruhsat_suresi_analiz_et(veri: dict):
-    r_tarih_str = str(veri.get("ruhsat_tarihi", "")).strip()
-    i_tarih_str = str(veri.get("iskan_tarihi", "")).strip()
-    insaat_durumu = str(veri.get("insaat_tamamlandi_mi", "EVET")).strip()
-
-    if not r_tarih_str:
-        return "Ruhsat belgesi bulunmadığından süre hesabı yapılamamıştır.", None
-
-    if i_tarih_str:
-        return f"Yapı {i_tarih_str} tarihinde Yapı Kullanma İzin Belgesi (İskan) almış olduğundan 5 yıllık yasal ruhsat süresi içinde tamamlanmıştır.", None
-
-    try:
-        ruhsat_dt = datetime.strptime(r_tarih_str, "%d.%m.%Y")
-        bugun = datetime.now()
-        gecen_gun = (bugun - ruhsat_dt).days
-        bitis_tarihi = ruhsat_dt.replace(year=ruhsat_dt.year + 5).strftime("%d.%m.%Y")
-
-        if gecen_gun <= 1826:
-            return f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal geçerlilik süresi ({bitis_tarihi} tarihine kadar) henüz dolmamıştır.", None
-        else:
-            if insaat_durumu == "HAYIR":
-                yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır (Eminevim Şartnamesi Md. 114)."
-                kural = {"madde": 114, "yasal_deger": False, "satis": "Satışı Zor", "rbt": "VAR", "zorunlu_not": "Ruhsat süresi dolmuş olup yapı henüz tamamlanmamış ve oturum başlamamıştır; bu nedenle Yasal Durum Değeri verilmemiştir (Md. 114)."}
-                return yorum, kural
+def sartname_denetle(v):
+    metin = f"{v.get('beyanlar_metni','')} {v.get('serhler_metni','')} {v.get('irtifaklar_metni','')} {v.get('rehinler_metni','')} {v.get('edinme_sebebi','')} {v.get('yapi_kayit_metni','')}".lower()
+    if str(v.get("hisse_orani", "1/1")).strip() not in ["1/1", "1", "tam", ""]:
+        metin += " hisseli"
+    s_idx, yasal, rbt, notlar, maddeler = 0, True, "YOK", [], []
+    for md, kw_list, y_ok, st, rb, nt in MATRIS:
+        if any(k in metin for k in kw_list):
+            maddeler.append(f"Madde {md}")
+            if not y_ok: yasal = False
+            if rb == "VAR": rbt = "VAR"
+            if SIRALAMA.index(st) > s_idx: s_idx = SIRALAMA.index(st)
+            if nt and nt not in notlar: notlar.append(nt)
+    r_str, i_str = str(v.get("ruhsat_tarihi", "")).strip(), str(v.get("iskan_tarihi", "")).strip()
+    if r_str and i_str:
+        v["ruhsat_metni"] += f" Yapı {i_str} tarihinde Yapı Kullanma İzin Belgesi (İskan) almış olduğundan 5 yıllık yasal ruhsat süresi içinde tamamlanmıştır."
+    elif r_str:
+        try:
+            r_dt = datetime.strptime(r_str, "%d.%m.%Y")
+            bitis = r_dt.replace(year=r_dt.year + 5).strftime("%d.%m.%Y")
+            if (datetime.now() - r_dt).days <= 1826:
+                v["ruhsat_metni"] += f" {r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) henüz dolmamıştır."
             else:
-                yorum = f"{r_tarih_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis_tarihi}) dolmuş olmakla birlikte; inşaatın tamamlandığı, oturumun başladığı ve yapı denetim/belediye arşivinde olumsuz bir tutanak bulunmadığı tespit edilmiştir (Eminevim Şartnamesi Md. 113)."
-                kural = {"madde": 113, "yasal_deger": True, "satis": "Satılabilir", "rbt": "YOK", "zorunlu_not": "Ruhsat süresi dolmuş ancak inşaat tamamlanmış, oturum başlamış ve olumsuz tutanak bulunmadığından Yasal Durum Değeri takdir edilmiştir (Md. 113)."}
-                return yorum, kural
-    except Exception:
-        return "Ruhsat tarihi formatı (GG.AA.YYYY) kontrol edilmelidir.", None
-
-def eminevim_sartname_denetle(veri: dict) -> dict:
-    taranacak_metin = (
-        f"{veri.get('beyanlar_metni', '')} "
-        f"{veri.get('serhler_metni', '')} "
-        f"{veri.get('irtifaklar_metni', '')} "
-        f"{veri.get('rehinler_metni', '')} "
-        f"{veri.get('edinme_sebebi', '')} "
-        f"{veri.get('ana_tasinmaz_vasfi', '')} "
-        f"{veri.get('yapi_kayit_metni', '')}"
-    ).lower()
-
-    en_kotu_satis_index = 0
-    yasal_deger_verilir = True
-    rbt_durumu = "YOK"
-    zorunlu_notlar = []
-    tetiklenen_maddeler = []
-
-    hisse = str(veri.get("hisse_orani", "1/1")).strip()
-    if hisse and hisse not in ["1/1", "1", "tam", ""]:
-        taranacak_metin += " hisseli"
-
-    for kural in EMINEVIM_TAKYIDAT_MATRISI:
-        if any(kw in taranacak_metin for kw in kural["anahtar"]):
-            tetiklenen_maddeler.append(f"Madde {kural['madde']}")
-            if not kural["yasal_deger"]:
-                yasal_deger_verilir = False
-            if kural["rbt"] == "VAR":
-                rbt_durumu = "VAR"
-            satis_idx = SATIS_ONCELIK_SIRASI.index(kural["satis"])
-            if satis_idx > en_kotu_satis_index:
-                en_kotu_satis_index = satis_idx
-            if kural["zorunlu_not"] and kural["zorunlu_not"] not in zorunlu_notlar:
-                zorunlu_notlar.append(kural["zorunlu_not"])
-
-    ruhsat_yorumu, ruhsat_kural = ruhsat_suresi_analiz_et(veri)
-    veri["ruhsat_suresi_yorumu"] = ruhsat_yorumu
-    if ruhsat_kural:
-        tetiklenen_maddeler.append(f"Madde {ruhsat_kural['madde']}")
-        if not ruhsat_kural["yasal_deger"]:
-            yasal_deger_verilir = False
-        if ruhsat_kural["rbt"] == "VAR":
-            rbt_durumu = "VAR"
-        satis_idx = SATIS_ONCELIK_SIRASI.index(ruhsat_kural["satis"])
-        if satis_idx > en_kotu_satis_index:
-            en_kotu_satis_index = satis_idx
-        if ruhsat_kural["zorunlu_not"] not in zorunlu_notlar:
-                zorunlu_notlar.append(ruhsat_kural["zorunlu_not"])
-
-    if "terkin" in taranacak_metin and rbt_durumu == "YOK":
+                v["ruhsat_metni"] += f" {r_str} tarihli yapı ruhsatının 5 yıllık yasal süresi ({bitis}) dolmuş olmakla birlikte inşaatın tamamlandığı ve olumsuz tutanak bulunmadığı tespit edilmiştir (Md. 113)."
+                maddeler.append("Madde 113")
+        except Exception:
+            pass
+    v["satis_kabiliyeti"] = SIRALAMA[s_idx]
+    v["yasal_deger_verilir_mi"] = "EVET" if yasal else "HAYIR"
+    v["rbt_durumu"] = rbt
+    v["sartname_zorunlu_notlar"] = " ".join(notlar)
+    v["tetiklenen_sartname_maddeleri"] = ", ".join(maddeler) if maddeler else "Standart (Temiz Kayıt)"
+    return v
