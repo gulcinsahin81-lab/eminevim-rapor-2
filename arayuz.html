@@ -80,7 +80,6 @@
         <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Şartnameye Göre Denetle</button>
         <div id="durum_mesaji"></div>
     </div>
-
     <form action="/rapor-uret" method="post">
         <h3>1. Müşteri ve Rapor Kimlik Bilgileri</h3>
         <div class="grid">
@@ -91,7 +90,6 @@
             <div><label>Değerleme Tarihi</label><input type="text" name="degerleme_tarihi" value="27.11.2026"></div>
             <div><label>Raporlama Tarihi</label><input type="text" name="rapor_tarihi" value="30.11.2026"></div>
         </div>
-
         <h3>3.1 Tapu Kayıt Bilgileri</h3>
         <div class="grid">
             <div><label>İli</label><input type="text" name="il" required></div>
@@ -115,21 +113,78 @@
             <div><label>Hisse Oranı</label><input type="text" name="hisse_orani"></div>
             <div style="grid-column: span 2;"><label>Malik / Hisse</label><input type="text" name="malik_hisse"></div>
         </div>
-
         <h3>3.2 Takyidat Bilgileri (Beyan, Şerh, İrtifak, Rehin)</h3>
         <div class="grid-2">
-            <div><label>Beyanlar Hanesinde</label><textarea name="beyanlar_metni" rows="2"></textarea></div>
-            <div><label>Şerhler Hanesinde</label><textarea name="serhler_metni" rows="2"></textarea></div>
-            <div><label>İrtifaklar Hanesinde</label><textarea name="irtifaklar_metni" rows="2"></textarea></div>
-            <div><label>Rehinler Hanesinde</label><textarea name="rehinler_metni" rows="2"></textarea></div>
+            <div><label>Beyanlar Hanesinde</label><textarea name="beyanlar_metni" rows="3"></textarea></div>
+            <div><label>Şerhler Hanesinde</label><textarea name="serhler_metni" rows="3"></textarea></div>
+            <div><label>İrtifaklar Hanesinde</label><textarea name="irtifaklar_metni" rows="3"></textarea></div>
+            <div><label>Rehinler Hanesinde</label><textarea name="rehinler_metni" rows="3"></textarea></div>
         </div>
         <div class="grid" style="margin-top:10px;">
-            <div style="grid-column: span 2;"><label>Takyidat Açıklaması</label><textarea name="takyidat_aciklama" rows="2"></textarea></div>
+            <div style="grid-column: span 2;"><label>Takyidat Açıklaması</label><textarea name="takyidat_aciklama" rows="3"></textarea></div>
             <div><label>Eklentisi</label><input type="text" name="eklenti" value="-"></div>
         </div>
-
         <h3>4.1 Resmi Evraklar (Ruhsat, İskan, Proje, EKB)</h3>
         <div class="grid-2">
-            <div><label>Yapı Ruhsatı Metni</label><textarea name="ruhsat_metni" rows="3"></textarea></div>
-            <div><label>Yapı Kullanma İzin Belgesi (İskan) Metni</label><textarea name="iskan_metni" rows="3"></textarea></div>
-            <div><label>Mimari Proje Metni</label><textarea name="mimari_proje_metni" rows="3"></textarea></div>
+            <div><label>Yapı Ruhsatı Metni</label><textarea name="ruhsat_metni" rows="2"></textarea></div>
+            <div><label>Yapı Kullanma İzin Belgesi (İskan) Metni</label><textarea name="iskan_metni" rows="2"></textarea></div>
+            <div><label>Mimari Proje Metni</label><textarea name="mimari_proje_metni" rows="2"></textarea></div>
+            <div><label>Yapı Kayıt Belgesi - Encümen Kararı</label><textarea name="yapi_kayit_metni" rows="2">Yapı Kayıt Belgesi bulunmamaktadır.</textarea></div>
+            <div><label>Enerji Kimlik Belgesi (Sınıf, sayı numarası)</label><input type="text" name="ekb_metni"></div>
+            <div><label>Aykırı Yapılaşma Durumu</label><textarea name="aykirilik_metni" rows="2">Yapılan incelemelerde, bağımsız bölümün mevcut durumunun onaylı mimari projesine uygun olduğu tespit edilmiştir.</textarea></div>
+        </div>
+        <h3>4.2 İmar Durumu Bilgileri</h3>
+        <div class="grid">
+            <div><label>İmar Lejantı</label><input type="text" name="imar_lejanti"></div>
+            <div><label>İnşaat Nizamı</label><input type="text" name="insaat_nizami"></div>
+            <div><label>TAKS</label><input type="text" name="taks" value="-"></div>
+            <div><label>KAKS (Emsal)</label><input type="text" name="kaks" value="-"></div>
+            <div><label>Hmax</label><input type="text" name="hmax"></div>
+        </div>
+        <div style="margin-top:8px;"><label>İmar Durumu Açıklaması</label><textarea name="imar_aciklama" rows="2"></textarea></div>
+        <div class="sartname-box" id="sartname_panel">
+            <label style="font-size:13px; color:#92400e; margin-bottom:8px;">⚖️ EMİNEVİM ŞARTNAME KABULLERİ (OTOMATİK DENETİM SONUCU)</label>
+            <div class="grid">
+                <div><label>Tetiklenen Şartname Maddesi</label><input type="text" name="tetiklenen_sartname_maddeleri" value="Standart (Temiz Kayıt)" readonly></div>
+                <div><label>Satış Kabiliyeti</label>
+                    <select name="satis_kabiliyeti" id="satis_kabiliyeti">
+                        <option value="Satılabilir">Satılabilir</option>
+                        <option value="Alıcısı Az">Alıcısı Az</option>
+                        <option value="Satışı Zor">Satışı Zor</option>
+                        <option value="Satılamaz">Satılamaz</option>
+                    </select>
+                </div>
+                <div><label>Yasal Durum Değeri / RBT</label>
+                    <div style="display:flex; gap:5px;">
+                        <select name="yasal_deger_verilir_mi" id="yasal_deger_verilir_mi" onchange="hesapla()">
+                            <option value="EVET">Yasal Değer: EVET</option>
+                            <option value="HAYIR">Yasal Değer: HAYIR (0 TL)</option>
+                        </select>
+                        <input type="text" name="rbt_durumu" value="YOK" style="width:70px; text-align:center; font-weight:bold;" readonly>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top:8px;"><label>Şartname Gereği Rapora Eklenecek Zorunlu Uzman Görüşü Notu</label><textarea name="sartname_zorunlu_notlar" rows="2"></textarea></div>
+        </div>
+        <h3>Nihai Değer ve Açıklamalar</h3>
+        <div class="grid">
+            <div><label>Brüt Alan (m²)</label><input type="number" id="brut_alan" name="brut_alan" value="78" oninput="hesapla()" required></div>
+            <div><label>Takdir Birim m² Değeri (TL)</label><input type="number" id="birim_deger" value="44872" oninput="hesapla()"></div>
+            <div><label>Birim Kira (TL/m²)</label><input type="number" id="birim_kira" value="320" oninput="hesapla()"></div>
+        </div>
+        <div class="ozet-kutu" id="canli_ozet">Mevcut Piyasa: 3.500.000 TL | Yasal Durum: 3.500.000 TL | Acil Satış (%90): 3.150.000 TL</div>
+        <input type="hidden" id="piyasa_degeri" name="piyasa_degeri" value="3.500.000">
+        <input type="hidden" id="acil_satis_degeri" name="acil_satis_degeri" value="3.150.000">
+        <input type="hidden" id="yasal_piyasa_degeri" name="yasal_piyasa_degeri" value="3.500.000">
+        <input type="hidden" id="yasal_acil_satis_degeri" name="yasal_acil_satis_degeri" value="3.150.000">
+        <input type="hidden" id="aylik_kira" name="aylik_kira" value="25.000">
+        <input type="hidden" id="yillik_kira" name="yillik_kira" value="300.000">
+        <div class="grid-2" style="margin-top:10px;">
+            <div><label>Bölge Özellikleri Metni</label><textarea name="bolge_metni" rows="3"></textarea></div>
+            <div><label>İşçilik ve Malzeme Durumu</label><textarea name="iscilik_metni" rows="3"></textarea></div>
+        </div>
+        <button type="submit" class="btn">WORD (.DOCX) RAPORUNU OLUŞTUR VE İNDİR</button>
+    </form>
+</div>
+</body>
+</html>

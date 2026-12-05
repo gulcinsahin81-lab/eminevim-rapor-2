@@ -2,7 +2,7 @@ from datetime import datetime
 
 MATRIS = [
     (3, ["ipotek"], True, "Alıcısı Az", "VAR", "Taşınmaz üzerindeki ipoteğin fekki koşuluyla satışa ve teminata konu edilmesinde sakınca bulunmamaktadır."),
-    (4, ["icrai haciz", "ihtiyati haciz", "satış vaadi", "150/c"], True, "Satışı Zor", "VAR", "Tapu kaydında yer alan haciz/satışa arz şerhi kaldırılmadığı sürece devri risk teşkil etmektedir."),
+    (4, ["haciz", "icrai haciz", "ihtiyati haciz", "satış vaadi", "150/c"], True, "Satışı Zor", "VAR", "Tapu kaydında yer alan haciz/satışa arz şerhi kaldırılmadığı sürece devri risk teşkil etmektedir."),
     (5, ["kamu haczi"], True, "Satılamaz", "VAR", "Taşınmaz üzerinde Kamu Haczi bulunmakta olup terkin edilmediği sürece satılamaz niteliktedir."),
     (6, ["ihtiyati tedbir", "tedbir"], True, "Satılamaz", "VAR", "Taşınmaz üzerinde İhtiyati Tedbir şerhi bulunmakta olup mahkeme kararı ile kaldırılmadığı sürece devri mümkün değildir."),
     (8, ["kira şerhi"], True, "Alıcısı Az", "VAR", "Tapu kaydında kira şerhi bulunmakta olup kullanım ve pazarlanabilirlik kabiliyetini sınırlandırmaktadır."),
