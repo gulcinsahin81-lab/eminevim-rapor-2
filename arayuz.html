@@ -27,7 +27,7 @@
             let birim = parseFloat(getVal('birim_deger', '44872')) || 0;
             let birimKira = parseFloat(getVal('birim_kira', '320')) || 0;
             let yasalVerilir = getVal('yasal_deger_verilir_mi', 'EVET');
-            let piyasa = Math.round(alan * birim);
+            let piyasa = Math.round((alan * birim) / 1000) * 1000;
             let acil = Math.round(piyasa * 0.90);
             let yasalPiyasa = (yasalVerilir === "HAYIR") ? 0 : piyasa;
             let yasalAcil = (yasalVerilir === "HAYIR") ? 0 : acil;
