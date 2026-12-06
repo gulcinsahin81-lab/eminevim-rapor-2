@@ -26,19 +26,15 @@ def hazirla(v):
     if str(v.get("ykb_tarihi", "")).strip() and str(v.get("ykb_no", "")).strip(): v["yapi_kayit_metni"] = f"Binaya ait {v['ykb_tarihi']} tarih ve {v['ykb_no']} belge numaralı Yapı Kayıt Belgesi bulunmaktadır."
     elif str(v.get("encumen_ozeti", "")).strip(): v["yapi_kayit_metni"] = str(v["encumen_ozeti"]).strip()
     elif not str(v.get("yapi_kayit_metni", "")).strip(): v["yapi_kayit_metni"] = "Yapı Kayıt Belgesi-encümen kararı bulunmamaktadır."
-
     v = sartname_denetle(v)
     for k, val in BOS.items():
         if not str(v.get(k, "")).strip() or str(v.get(k, "")).strip().lower() in ["yok", "yoktur", "none", "null"]: v[k] = val
-
     st = str(v.get("takbis_sorgu_tarihi", "")).strip() or str(v.get("talep_tarihi", "")).strip()
     if v.get("rbt_durumu") == "VAR": v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde yukarıda belirtilen takyidat/yasal kayıtlar yer almaktadır. {v.get('sartname_zorunlu_notlar','')}"
     elif "bulunmamaktadır" in v.get("beyanlar_metni", "").lower(): v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde herhangi bir beyan, şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     else:
         bad = "Yönetim Planı beyanı" if "yönetim planı" in v.get("beyanlar_metni", "").lower() else "beyan kaydı"
         v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {bad} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
-
-    # Yonetici Ozeti Otomatik Alanlari
     il_t, ilce_t, mah_t = str(v.get("il", "")).strip().title(), str(v.get("ilce", "")).strip().title(), str(v.get("mahalle", "")).strip().title()
     blk_t = f"{v.get('blok')} Blok, " if str(v.get("blok", "")).strip() not in ["", "-"] else ""
     if not str(v.get("calisma_kapsami", "")).strip():
@@ -50,10 +46,7 @@ def hazirla(v):
     v["ozet_ykb_x"] = "X" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else "-"
     v["ozet_encumen_x"] = "X" if "encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower() else "-"
     sk = v.get("satis_kabiliyeti", "Satılabilir")
-    v["sk_satilabilir"] = "X" if sk == "Satılabilir" else ""
-    v["sk_alicisi_az"] = "X" if sk == "Alıcısı Az" else ""
-    v["sk_satisi_zor"] = "X" if sk == "Satışı Zor" else ""
-    v["sk_satilamaz"] = "X" if sk == "Satılamaz" else ""
+    v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("X" if sk=="Satılabilir" else ""), ("X" if sk=="Alıcısı Az" else ""), ("X" if sk=="Satışı Zor" else ""), ("X" if sk=="Satılamaz" else "")
     if not str(v.get("ozet_imar_analiz", "")).strip():
         v["ozet_imar_analiz"] = f"Taşınmaz parseli mevcut durumda {v.get('insaat_nizami','-').title()}, {v.get('hmax','-')} – {v.get('imar_lejanti','-').title()} imarlı olup mevcut yapı ruhsat ve imar durumuna uygundur."
     v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Değerleme konusu taşınmazın konumu, çevresel özellikleri, yasal ve güncel durumu, günün geçerli piyasa rayiç fiyatlarına göre oluşturulan satış kabiliyeti ve emsal fiyatları göz önüne alınarak değerlendirme yapılmıştır. {v.get('sartname_zorunlu_notlar','')}".strip()
@@ -82,30 +75,28 @@ class Handler(BaseHTTPRequestHandler):
         try:
             ct = self.headers["Content-Type"]
             raw = self.rfile.read(int(self.headers["Content-Length"]))
-            form = {}
-            kapak_bytes = None
+            form, kapak_bytes = {}, None
             if "multipart/form-data" in ct:
                 nl = chr(13) + chr(10)
                 msg = BytesParser(policy=default).parsebytes(("Content-Type: " + ct + nl + nl).encode("utf-8") + raw)
                 for part in msg.iter_parts():
                     name = part.get_param("name", header="content-disposition")
-                    if part.get_filename() and name == "kapak_foto_dosya":
-                        kapak_bytes = part.get_payload(decode=True)
-                    elif name:
-                        form[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
-            else:form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
-form = hazirla(form)
-doc = DocxTemplate("sablon.docx")
-if kapak_bytes:
-with open("temp_kapak.jpg", "wb") as kf: kf.write(kapak_bytes)
-form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(155))
-else:
-form["kapak_foto"] = ""
-form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
-dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
-doc.render(form); doc.save(dosya)
-with open(dosya, "rb") as f: data = f.read()
-self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
-except Exception:
-self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"{traceback.format_exc()}".encode("utf-8"))
+                    if part.get_filename() and name == "kapak_foto_dosya": kapak_bytes = part.get_payload(decode=True)
+                    elif name: form[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
+            else:
+                form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
+            form = hazirla(form)
+            doc = DocxTemplate("sablon.docx")
+            if kapak_bytes:
+                with open("temp_kapak.jpg", "wb") as kf: kf.write(kapak_bytes)
+                form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(155))
+            else: form["kapak_foto"] = ""
+            form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
+            dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
+            doc.render(form); doc.save(dosya)
+            with open(dosya, "rb") as f: data = f.read()
+            self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
+        except Exception:
+            self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"<pre>{traceback.format_exc()}</pre>".encode("utf-8"))
+
 HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), Handler).serve_forever()
