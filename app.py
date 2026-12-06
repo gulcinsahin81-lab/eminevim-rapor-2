@@ -36,22 +36,37 @@ def hazirla(v):
         bad = "Yönetim Planı beyanı" if "yönetim planı" in v.get("beyanlar_metni", "").lower() else "beyan kaydı"
         v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {bad} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     il_t, ilce_t, mah_t = str(v.get("il", "")).strip().title(), str(v.get("ilce", "")).strip().title(), str(v.get("mahalle", "")).strip().title()
-    blk_t = f"{v.get('blok')} Blok, " if str(v.get("blok", "")).strip() not in ["", "-"] else ""
+    kat_raw = str(v.get("kat", "")).strip()
+    kat_t = f"{kat_raw}. Kat" if kat_raw.isdigit() else kat_raw.title()
+    v["kat"] = kat_t.upper() if kat_raw.isdigit() else v["kat"]
+    blk_raw = str(v.get("blok", "")).strip()
+    blk_t = f"{blk_raw} Blok, " if blk_raw not in ["", "-"] else ""
     if not str(v.get("calisma_kapsami", "")).strip():
-        v["calisma_kapsami"] = f"{il_t} ili, {ilce_t} ilçesi, {mah_t} Mahallesi, {blk_t}{v.get('kat','')}, {v.get('bb_no','')} bağımsız bölüm numaralı {str(v.get('bb_niteligi','taşınmaz')).lower()}in güncel piyasa değer tespiti"
-    if not str(v.get("acik_adres", "")).strip() and str(v.get("uavt_adres", "")).strip():
-        v["acik_adres"] = f"{v['uavt_adres']} (Tapuda: {mah_t} Mah.) {ilce_t} / {il_t}"
-    v["ozet_ruhsat_x"] = "X" if "bulunmaktadır" in v["ruhsat_metni"] else "-"
-    v["ozet_iskan_x"] = "X" if "bulunmaktadır" in v["iskan_metni"] else "-"
-    v["ozet_ykb_x"] = "X" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else "-"
-    v["ozet_encumen_x"] = "X" if "encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower() else "-"
+        v["calisma_kapsami"] = f"{il_t} ili, {ilce_t} ilçesi, {mah_t} Mahallesi, {blk_t}{kat_t}, {v.get('bb_no','')} bağımsız bölüm numaralı {str(v.get('bb_niteligi','mesken')).lower()}in güncel piyasa değer tespiti"
+    if not str(v.get("acik_adres", "")).strip() and str(v.get("uavt_mahalle", "")).strip():
+        u_mah = str(v.get("uavt_mahalle", "")).strip().title()
+        u_sok = str(v.get("uavt_sokak", "")).strip().title()
+        u_dis = str(v.get("uavt_dis_kapi", "")).strip()
+        blk_adr = f"{blk_raw} Blok, " if blk_raw not in ["", "-"] else ""
+        v["acik_adres"] = f"{u_mah} Mahallesi, (Tapuda: {mah_t}) {u_sok}, No: {u_dis}, {blk_adr}D: {v.get('bb_no','')} {ilce_t} / {il_t}"
+    for ko in ["enlem", "boylam"]:
+        if str(v.get(ko, "")).strip():
+            try: v[ko] = f"{float(str(v[ko]).replace(',', '.')):.6f}".replace(".", ",")
+            except Exception: pass
+    v["ozet_ruhsat_x"] = "X" if "bulunmaktadır" in v["ruhsat_metni"] else ""
+    v["ozet_iskan_x"] = "X" if "bulunmaktadır" in v["iskan_metni"] else ""
+    v["ozet_ykb_x"] = "X" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else ""
+    v["ozet_encumen_x"] = "X" if ("encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower()) else ""
     sk = v.get("satis_kabiliyeti", "Satılabilir")
-    v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("X" if sk=="Satılabilir" else ""), ("X" if sk=="Alıcısı Az" else ""), ("X" if sk=="Satışı Zor" else ""), ("X" if sk=="Satılamaz" else "")
+    v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("☒" if sk=="Satılabilir" else "☐"), ("☒" if sk=="Alıcısı Az" else "☐"), ("☒" if sk=="Satışı Zor" else "☐"), ("☒" if sk=="Satılamaz" else "☐")
     if not str(v.get("ozet_imar_analiz", "")).strip():
-        v["ozet_imar_analiz"] = f"Taşınmaz parseli mevcut durumda {v.get('insaat_nizami','-').title()}, {v.get('hmax','-')} – {v.get('imar_lejanti','-').title()} imarlı olup mevcut yapı ruhsat ve imar durumuna uygundur."
-    v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Değerleme konusu taşınmazın konumu, çevresel özellikleri, yasal ve güncel durumu, günün geçerli piyasa rayiç fiyatlarına göre oluşturulan satış kabiliyeti ve emsal fiyatları göz önüne alınarak değerlendirme yapılmıştır. {v.get('sartname_zorunlu_notlar','')}".strip()
+        r_list = v.get("ruhsatlar_listesi")
+        r_t = r_list[0].get("tarih", "") if isinstance(r_list, list) and r_list else ""
+        i_t = str(v.get("iskan_tarihi", "")).strip()
+        evrak_cumle = f"{r_t} tarihli yapı ruhsatı ve {i_t} tarihli yapı kullanma izin belgesi ile inşa edilmiştir. " if (r_t and i_t) else ""
+        v["ozet_imar_analiz"] = f"Ana gayrimenkul {str(v.get('ana_tasinmaz_vasfi','')).lower()} olarak {evrak_cumle}Taşınmaz parseli mevcut durumda {v.get('insaat_nizami','-').title()}, {v.get('hmax','-').title()} – {v.get('imar_lejanti','-').title()} imarlı olması nedeniyle Ana Gayrimenkulün yeniden inşa edilmesi durumunda bina kat sayısında değişiklik olmayacaktır."
+    v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde \"Emsal Karşılaştırma Yöntemi\" kullanılmıştır. Emsal taşınmazlar konu taşınmaza yakın olan ve yakın zamanda satışa söz konusu olmuş taşınmazlardan seçilmiştir. Değerlemeye konu taşınmaz ile emsal taşınmazların benzer özelliklerde ve birbirlerine baz alınabilecek nitelikte olduğu kanaatiyle taşınmaza değer takdirinde bulunmuştur. Değerleme konusu taşınmazın konumu, çevresel özellikleri, yasal ve güncel durumu, günün geçerli piyasa rayiç fiyatlarına göre oluşturulan satış kabiliyeti ve emsal fiyatları göz önüne alınarak değerlendirme yapılmıştır. {v.get('sartname_zorunlu_notlar','')}".strip()
     return v
-
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers()
@@ -63,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
                 nl = chr(13) + chr(10)
                 msg = BytesParser(policy=default).parsebytes(("Content-Type: " + self.headers["Content-Type"] + nl + nl).encode("utf-8") + raw)
-                prompt = 'Tum belgelerin TUM SAYFALARINI (TAKBIS, Ruhsat, Iskan, EKB, Imar, UAVT, Zemin) eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","uavt_no":"","uavt_adres":"","enlem":"","boylam":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
+                prompt = 'Tum belgelerin TUM SAYFALARINI (TAKBIS, Ruhsat, Iskan, EKB, Imar, UAVT, Zemin) eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). Imar belgesinde ustteki el yazisini degil alt tablodaki Ins.Nizami (BLOK NIZAM), Kat Adedi (4 KAT) ve Imar Lejanti (KONUT ALANI) degerlerini oku. UAVT ekranindan uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi ayir. Zemin gorselinden enlem ve boylam oku. JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","uavt_no":"","uavt_mahalle":"","uavt_sokak":"","uavt_dis_kapi":"","enlem":"","boylam":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
                 icerik = [prompt] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.iter_parts() if p.get_filename()]
                 res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers()
@@ -89,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             doc = DocxTemplate("sablon.docx")
             if kapak_bytes:
                 with open("temp_kapak.jpg", "wb") as kf: kf.write(kapak_bytes)
-                form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(155))
+                form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(170))
             else: form["kapak_foto"] = ""
             form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
             dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
