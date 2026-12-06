@@ -66,7 +66,7 @@
                 }
                 hesapla();
                 durum.style.color = "#004d25";
-                durum.innerText = "✅ Tüm resmi belgeler okundu, şartname denetimi tamamlandı!";
+                durum.innerText = "✅ Tüm resmi belgeler ve Yönetici Özeti bilgileri okundu!";
             } catch (err) { durum.style.color = "red"; durum.innerText = "Hata: " + err; }
         }
     </script>
@@ -75,13 +75,13 @@
 <div class="container">
     <h2>EMİNEVİM — AI & Şartname Denetimli Değerleme Raporu</h2>
     <div class="ocr-box">
-        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS), Yapı Ruhsatı, İskan, EKB ve İmar Belgelerini Çoklu Seçip Yükleyin:</label>
+        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS), Ruhsat, İskan, EKB, İmar ve UAVT Belgelerini Çoklu Seçip Yükleyin:</label>
         <input type="file" id="belgeler" multiple accept=".pdf,.png,.jpg,.jpeg" style="margin-top:8px; background:white;">
-        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Şartnameye Göre Denetle</button>
+        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Raporu Hazırla</button>
         <div id="durum_mesaji"></div>
     </div>
-    <form action="/rapor-uret" method="post">
-        <h3>1. Müşteri ve Rapor Kimlik Bilgileri</h3>
+    <form action="/rapor-uret" method="post" enctype="multipart/form-data">
+        <h3>1. Müşteri, Adres ve Yönetici Özeti Bilgileri</h3>
         <div class="grid">
             <div><label>Rapor Ref No</label><input type="text" name="rapor_ref_no" value="2026EMN5961" required></div>
             <div><label>Müşteri Başvuru No</label><input type="text" name="musteri_basvuru_no" value="2604328" required></div>
@@ -89,6 +89,13 @@
             <div><label>Talep Tarihi</label><input type="text" name="talep_tarihi" value="26.11.2026"></div>
             <div><label>Değerleme Tarihi</label><input type="text" name="degerleme_tarihi" value="27.11.2026"></div>
             <div><label>Raporlama Tarihi</label><input type="text" name="rapor_tarihi" value="30.11.2026"></div>
+            <div><label>UAVT No</label><input type="text" name="uavt_no"></div>
+            <div><label>Enlem (Lat)</label><input type="text" name="enlem"></div>
+            <div><label>Boylam (Lon)</label><input type="text" name="boylam"></div>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+            <div><label>Gayrimenkulün Açık Adresi</label><textarea name="acik_adres" rows="2"></textarea></div>
+            <div><label>Çalışmanın Kapsamı</label><textarea name="calisma_kapsami" rows="2"></textarea></div>
         </div>
         <h3>3.1 Tapu Kayıt Bilgileri</h3>
         <div class="grid">
@@ -129,9 +136,9 @@
             <div><label>Yapı Ruhsatı Metni</label><textarea name="ruhsat_metni" rows="2"></textarea></div>
             <div><label>Yapı Kullanma İzin Belgesi (İskan) Metni</label><textarea name="iskan_metni" rows="2"></textarea></div>
             <div><label>Mimari Proje Metni</label><textarea name="mimari_proje_metni" rows="2"></textarea></div>
-            <div><label>Yapı Kayıt Belgesi - Encümen Kararı</label><textarea name="yapi_kayit_metni" rows="2">Yapı Kayıt Belgesi bulunmamaktadır.</textarea></div>
+            <div><label>Yapı Kayıt Belgesi - Encümen Kararı</label><textarea name="yapi_kayit_metni" rows="2">Yapı Kayıt Belgesi-encümen kararı bulunmamaktadır.</textarea></div>
             <div><label>Enerji Kimlik Belgesi (Sınıf, sayı numarası)</label><input type="text" name="ekb_metni"></div>
-            <div><label>Aykırı Yapılaşma Durumu</label><textarea name="aykirilik_metni" rows="2">Yapılan incelemelerde, bağımsız bölümün mevcut durumunun onaylı mimari projesine uygun olduğu tespit edilmiştir.</textarea></div>
+            <div><label>Aykırı Yapılaşma Durumu</label><textarea name="aykirilik_metni" rows="2">Taşınmazın mahallinde yapılan incelemelerde; taşınmazın kat ve alan olarak mimari projesine uygun olduğu tespit edilmiştir.</textarea></div>
         </div>
         <h3>4.2 İmar Durumu Bilgileri</h3>
         <div class="grid">
@@ -166,7 +173,7 @@
             </div>
             <div style="margin-top:8px;"><label>Şartname Gereği Rapora Eklenecek Zorunlu Uzman Görüşü Notu</label><textarea name="sartname_zorunlu_notlar" rows="2"></textarea></div>
         </div>
-        <h3>Nihai Değer ve Açıklamalar</h3>
+        <h3>Nihai Değer ve Kapak Fotoğrafı</h3>
         <div class="grid">
             <div><label>Brüt Alan (m²)</label><input type="number" id="brut_alan" name="brut_alan" value="78" oninput="hesapla()" required></div>
             <div><label>Takdir Birim m² Değeri (TL)</label><input type="number" id="birim_deger" value="44872" oninput="hesapla()"></div>
@@ -179,9 +186,9 @@
         <input type="hidden" id="yasal_acil_satis_degeri" name="yasal_acil_satis_degeri" value="3.150.000">
         <input type="hidden" id="aylik_kira" name="aylik_kira" value="25.000">
         <input type="hidden" id="yillik_kira" name="yillik_kira" value="300.000">
-        <div class="grid-2" style="margin-top:10px;">
-            <div><label>Bölge Özellikleri Metni</label><textarea name="bolge_metni" rows="3"></textarea></div>
-            <div><label>İşçilik ve Malzeme Durumu</label><textarea name="iscilik_metni" rows="3"></textarea></div>
+        <div style="margin-top:15px; background:#f8fafc; padding:12px; border:2px dashed #009245; border-radius:6px;">
+            <label style="color:#004d25; font-size:13px;">📸 Kapak Fotoğrafı Seçin (Bina Dış Cephe Görseli - JPG / PNG)</label>
+            <input type="file" name="kapak_foto_dosya" accept="image/*" style="margin-top:6px;">
         </div>
         <button type="submit" class="btn">WORD (.DOCX) RAPORUNU OLUŞTUR VE İNDİR</button>
     </form>

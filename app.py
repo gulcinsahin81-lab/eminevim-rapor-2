@@ -2,7 +2,8 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from email.parser import BytesParser
 from email.policy import default
-from docxtpl import DocxTemplate
+from docxtpl import DocxTemplate, InlineImage
+from docx.shared import Mm
 from google import genai
 from google.genai import types
 from eminevim_kurallari import sartname_denetle, ruhsat_olustur
@@ -25,15 +26,37 @@ def hazirla(v):
     if str(v.get("ykb_tarihi", "")).strip() and str(v.get("ykb_no", "")).strip(): v["yapi_kayit_metni"] = f"Binaya ait {v['ykb_tarihi']} tarih ve {v['ykb_no']} belge numaralı Yapı Kayıt Belgesi bulunmaktadır."
     elif str(v.get("encumen_ozeti", "")).strip(): v["yapi_kayit_metni"] = str(v["encumen_ozeti"]).strip()
     elif not str(v.get("yapi_kayit_metni", "")).strip(): v["yapi_kayit_metni"] = "Yapı Kayıt Belgesi-encümen kararı bulunmamaktadır."
+
     v = sartname_denetle(v)
     for k, val in BOS.items():
         if not str(v.get(k, "")).strip() or str(v.get(k, "")).strip().lower() in ["yok", "yoktur", "none", "null"]: v[k] = val
+
     st = str(v.get("takbis_sorgu_tarihi", "")).strip() or str(v.get("talep_tarihi", "")).strip()
     if v.get("rbt_durumu") == "VAR": v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde yukarıda belirtilen takyidat/yasal kayıtlar yer almaktadır. {v.get('sartname_zorunlu_notlar','')}"
     elif "bulunmamaktadır" in v.get("beyanlar_metni", "").lower(): v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde herhangi bir beyan, şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     else:
         bad = "Yönetim Planı beyanı" if "yönetim planı" in v.get("beyanlar_metni", "").lower() else "beyan kaydı"
         v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {bad} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
+
+    # Yonetici Ozeti Otomatik Alanlari
+    il_t, ilce_t, mah_t = str(v.get("il", "")).strip().title(), str(v.get("ilce", "")).strip().title(), str(v.get("mahalle", "")).strip().title()
+    blk_t = f"{v.get('blok')} Blok, " if str(v.get("blok", "")).strip() not in ["", "-"] else ""
+    if not str(v.get("calisma_kapsami", "")).strip():
+        v["calisma_kapsami"] = f"{il_t} ili, {ilce_t} ilçesi, {mah_t} Mahallesi, {blk_t}{v.get('kat','')}, {v.get('bb_no','')} bağımsız bölüm numaralı {str(v.get('bb_niteligi','taşınmaz')).lower()}in güncel piyasa değer tespiti"
+    if not str(v.get("acik_adres", "")).strip() and str(v.get("uavt_adres", "")).strip():
+        v["acik_adres"] = f"{v['uavt_adres']} (Tapuda: {mah_t} Mah.) {ilce_t} / {il_t}"
+    v["ozet_ruhsat_x"] = "X" if "bulunmaktadır" in v["ruhsat_metni"] else "-"
+    v["ozet_iskan_x"] = "X" if "bulunmaktadır" in v["iskan_metni"] else "-"
+    v["ozet_ykb_x"] = "X" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else "-"
+    v["ozet_encumen_x"] = "X" if "encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower() else "-"
+    sk = v.get("satis_kabiliyeti", "Satılabilir")
+    v["sk_satilabilir"] = "X" if sk == "Satılabilir" else ""
+    v["sk_alicisi_az"] = "X" if sk == "Alıcısı Az" else ""
+    v["sk_satisi_zor"] = "X" if sk == "Satışı Zor" else ""
+    v["sk_satilamaz"] = "X" if sk == "Satılamaz" else ""
+    if not str(v.get("ozet_imar_analiz", "")).strip():
+        v["ozet_imar_analiz"] = f"Taşınmaz parseli mevcut durumda {v.get('insaat_nizami','-').title()}, {v.get('hmax','-')} – {v.get('imar_lejanti','-').title()} imarlı olup mevcut yapı ruhsat ve imar durumuna uygundur."
+    v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Değerleme konusu taşınmazın konumu, çevresel özellikleri, yasal ve güncel durumu, günün geçerli piyasa rayiç fiyatlarına göre oluşturulan satış kabiliyeti ve emsal fiyatları göz önüne alınarak değerlendirme yapılmıştır. {v.get('sartname_zorunlu_notlar','')}".strip()
     return v
 
 class Handler(BaseHTTPRequestHandler):
@@ -47,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
                 nl = chr(13) + chr(10)
                 msg = BytesParser(policy=default).parsebytes(("Content-Type: " + self.headers["Content-Type"] + nl + nl).encode("utf-8") + raw)
-                prompt = 'Tum belgelerin TUM SAYFALARINI eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
+                prompt = 'Tum belgelerin TUM SAYFALARINI (TAKBIS, Ruhsat, Iskan, EKB, Imar, UAVT, Zemin) eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","uavt_no":"","uavt_adres":"","enlem":"","boylam":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
                 icerik = [prompt] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.iter_parts() if p.get_filename()]
                 res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers()
@@ -57,14 +80,32 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
             return
         try:
-            form = hazirla({k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"), keep_blank_values=True).items()})
-            doc = DocxTemplate("sablon.docx")
-            form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
-            dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
-            doc.render(form); doc.save(dosya)
-            with open(dosya, "rb") as f: data = f.read()
-            self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
-        except Exception:
-            self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"<pre>{traceback.format_exc()}</pre>".encode("utf-8"))
-
+            ct = self.headers["Content-Type"]
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            form = {}
+            kapak_bytes = None
+            if "multipart/form-data" in ct:
+                nl = chr(13) + chr(10)
+                msg = BytesParser(policy=default).parsebytes(("Content-Type: " + ct + nl + nl).encode("utf-8") + raw)
+                for part in msg.iter_parts():
+                    name = part.get_param("name", header="content-disposition")
+                    if part.get_filename() and name == "kapak_foto_dosya":
+                        kapak_bytes = part.get_payload(decode=True)
+                    elif name:
+                        form[name] = part.get_payload(decode=True).decode("utf-8", errors="ignore")
+            else:form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
+form = hazirla(form)
+doc = DocxTemplate("sablon.docx")
+if kapak_bytes:
+with open("temp_kapak.jpg", "wb") as kf: kf.write(kapak_bytes)
+form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(155))
+else:
+form["kapak_foto"] = ""
+form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
+dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
+doc.render(form); doc.save(dosya)
+with open(dosya, "rb") as f: data = f.read()
+self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
+except Exception:
+self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"{traceback.format_exc()}".encode("utf-8"))
 HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), Handler).serve_forever()
