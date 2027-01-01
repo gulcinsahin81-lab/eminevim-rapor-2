@@ -22,7 +22,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
                 icerik = [OCR_PROMPT] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.walk() if p.get_filename()]
-                res = client.models.generate_content(model="gemini-2.5-flash", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
+                res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 out = json.dumps(hazirla(json.loads(res.text)), ensure_ascii=False).encode("utf-8")
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
             except Exception as e:
