@@ -1,7 +1,6 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
-from email.parser import BytesParser
-from email.policy import default
+from email import message_from_bytes
 from docxtpl import DocxTemplate, InlineImage
 from docx.shared import Mm
 from google import genai
@@ -17,26 +16,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers()
         with open("arayuz.html", "rb") as f: self.wfile.write(f.read())
     def do_POST(self):
-        ct, raw, nl = self.headers["Content-Type"], self.rfile.read(int(self.headers["Content-Length"])), chr(13) + chr(10)
+        ct, raw = self.headers.get("Content-Type", ""), self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        msg = message_from_bytes(b"Content-Type: " + ct.encode("utf-8") + b"\r\n\r\n" + raw) if "multipart/form-data" in ct else None
         if self.path == "/ocr-oku":
             try:
                 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-                msg = BytesParser(policy=default).parsebytes(("Content-Type: " + ct + nl + nl).encode("utf-8") + raw)
-                icerik = [OCR_PROMPT] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.iter_parts() if p.get_filename()]
+                icerik = [OCR_PROMPT] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.walk() if p.get_filename()]
                 res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
-                self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers()
-                self.wfile.write(json.dumps(hazirla(json.loads(res.text)), ensure_ascii=False).encode("utf-8"))
+                out = json.dumps(hazirla(json.loads(res.text)), ensure_ascii=False).encode("utf-8")
+                self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
             except Exception as e:
-                self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers(); self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
+                out = json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8")
+                self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
             return
         try:
             form, kapak_bytes = {}, None
-            if "multipart/form-data" in ct:
-                msg = BytesParser(policy=default).parsebytes(("Content-Type: " + ct + nl + nl).encode("utf-8") + raw)
-                for p in msg.iter_parts():
+            if msg:
+                for p in msg.walk():
                     n = p.get_param("name", header="content-disposition")
                     if p.get_filename() and n == "kapak_foto_dosya": kapak_bytes = p.get_payload(decode=True)
-                    elif n: form[n] = p.get_payload(decode=True).decode("utf-8", errors="ignore")
+                    elif n and not p.is_multipart(): form[n] = p.get_payload(decode=True).decode("utf-8", errors="ignore")
             else: form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
             form = hazirla(form)
             doc = DocxTemplate("sablon.docx")
@@ -48,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
             dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
             doc.render(form); doc.save(dosya)
             with open(dosya, "rb") as f: data = f.read()
-            self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
+            self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
         except Exception:
             self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"<pre>{html.escape(traceback.format_exc())}</pre>".encode("utf-8"))
 
