@@ -88,4 +88,4 @@ def hazirla(v):
     v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("■" if sk=="Satılabilir" else "□"), ("■" if sk=="Alıcısı Az" else "□"), ("■" if sk=="Satışı Zor" else "□"), ("■" if sk=="Satılamaz" else "□")
     if not str(v.get("ozet_imar_analiz", "")).strip(): v["ozet_imar_analiz"] = f"Taşınmaz Parseli mevcut durumda {tr_tit(v.get('insaat_nizami','-'))}, {tr_tit(v.get('hmax','-'))} – {tr_tit(v.get('imar_lejanti','-'))} imarlı olması nedeniyle Ana Gayrimenkulün yeniden inşa edilmesi durumunda bina kat sayısında azalma olmayacaktır."
     v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Emsal taşınmazlar konu taşınmaza yakın olan ve yakın zamanda satışa söz konusu olmuş taşınmazlardan seçilmiştir. Değerlemeye konu taşınmaz ile emsal taşınmazların benzer özelliklerde ve birbirlerine baz alınabilecek nitelikte olduğu kanaatiyle taşınmaza değer takdirinde bulunmuştur. {v.get('sartname_zorunlu_notlar','')}".strip()
-return v
+    return v
