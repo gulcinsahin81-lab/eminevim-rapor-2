@@ -1,197 +1,157 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <title>Eminevim AI Değerleme Raporu</title>
-    <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
-        .container { max-width: 1000px; margin: auto; background: white; padding: 25px 35px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h2 { color: #004d25; border-bottom: 2px solid #009245; padding-bottom: 10px; }
-        h3 { color: #009245; margin-top: 25px; margin-bottom: 10px; font-size: 15px; border-left: 4px solid #009245; padding-left: 8px; }
-        .ocr-box { background: #f1f8f4; border: 2px dashed #009245; padding: 18px; border-radius: 8px; margin-bottom: 20px; }
-        .sartname-box { background: #fffbeb; border: 2px solid #f59e0b; padding: 15px; border-radius: 8px; margin-top: 15px; }
-        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-        label { display: block; font-size: 11.5px; font-weight: bold; color: #444; margin-bottom: 3px; }
-        input, textarea, select { width: 100%; padding: 7px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 12.5px; }
-        .btn { background: #004d25; color: white; border: none; padding: 14px 25px; font-size: 15px; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 25px; }
-        .btn-ai { background: #009245; color: white; border: none; padding: 10px 18px; font-size: 13px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 10px; }
-        .ozet-kutu { background: #e8f5e9; padding: 12px; border-radius: 6px; margin-top: 10px; font-weight: bold; color: #004d25; }
-        #durum_mesaji { font-size: 13px; font-weight: bold; margin-top: 10px; color: #004d25; }
-    </style>
-    <script>
-        function getVal(id, def) { const el = document.getElementById(id); return el ? el.value : def; }
-        function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
-        function hesapla() {
-            let alan = parseFloat(getVal('brut_alan', '78')) || 0;
-            let birim = parseFloat(getVal('birim_deger', '44872')) || 0;
-            let birimKira = parseFloat(getVal('birim_kira', '320')) || 0;
-            let yasalVerilir = getVal('yasal_deger_verilir_mi', 'EVET');
-            let piyasa = Math.round((alan * birim) / 1000) * 1000;
-            let acil = Math.round(piyasa * 0.90);
-            let yasalPiyasa = (yasalVerilir === "HAYIR") ? 0 : piyasa;
-            let yasalAcil = (yasalVerilir === "HAYIR") ? 0 : acil;
-            setVal('piyasa_degeri', piyasa.toLocaleString('tr-TR'));
-            setVal('acil_satis_degeri', acil.toLocaleString('tr-TR'));
-            setVal('yasal_piyasa_degeri', yasalPiyasa.toLocaleString('tr-TR'));
-            setVal('yasal_acil_satis_degeri', yasalAcil.toLocaleString('tr-TR'));
-            setVal('aylik_kira', Math.round(alan * birimKira).toLocaleString('tr-TR'));
-            setVal('yillik_kira', (Math.round(alan * birimKira) * 12).toLocaleString('tr-TR'));
-            const ozet = document.getElementById('canli_ozet');
-            if (ozet) ozet.innerText = "Mevcut Piyasa: " + piyasa.toLocaleString('tr-TR') + " TL  |  Yasal Durum: " + yasalPiyasa.toLocaleString('tr-TR') + " TL  |  Acil Satış (%90): " + acil.toLocaleString('tr-TR') + " TL";
-        }
-        async function belgeleriOku() {
-            const fileInput = document.getElementById('belgeler');
-            if (!fileInput || !fileInput.files.length) { alert("Lütfen önce belgeleri seçin."); return; }
-            const durum = document.getElementById('durum_mesaji');
-            durum.style.color = "#d97706";
-            durum.innerText = "⏳ Yapay Zeka tüm belgeleri okuyor (15-20 sn)...";
-            const formData = new FormData();
-            for (let i = 0; i < fileInput.files.length; i++) { formData.append("files", fileInput.files[i]); }
-            try {
-                const response = await fetch("/ocr-oku", { method: "POST", body: formData });
-                const data = await response.json();
-                if (data.error) { durum.style.color = "red"; durum.innerText = "Hata: " + data.error; return; }
-                for (const [key, val] of Object.entries(data)) {
-                    const el = document.getElementsByName(key)[0];
-                    if (el && val !== undefined && val !== null) {
-                        el.value = val;
-                        if (val !== "") el.style.backgroundColor = "#ecfdf5";
-                    }
-                }
-                const sBox = document.getElementById('sartname_panel');
-                if (sBox) {
-                    sBox.style.backgroundColor = (data.rbt_durumu === "VAR") ? "#fef2f2" : "#ecfdf5";
-                    sBox.style.borderColor = (data.rbt_durumu === "VAR") ? "#dc2626" : "#059669";
-                }
-                hesapla();
-                durum.style.color = "#004d25";
-                durum.innerText = "✅ Tüm resmi belgeler ve Yönetici Özeti bilgileri okundu!";
-            } catch (err) { durum.style.color = "red"; durum.innerText = "Hata: " + err; }
-        }
-    </script>
+<meta charset="UTF-8">
+<title>EMİNEVİM — Değerleme Raporu Sistemi</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #222; }
+  .wrap { max-width: 980px; margin: auto; background: #fff; padding: 25px 30px; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  h1 { color: #0f6b3a; margin-top: 0; border-bottom: 2px solid #0f6b3a; padding-bottom: 10px; font-size: 22px; }
+  .ocr-box { border: 2px dashed #0f6b3a; background: #f0f9f4; padding: 18px; border-radius: 8px; margin-bottom: 22px; }
+  .btn-ocr { background: #0f6b3a; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 14px; }
+  .btn-sub { background: #14532d; color: #fff; border: none; padding: 14px 28px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 16px; width: 100%; margin-top: 20px; }
+  h2 { color: #0f6b3a; font-size: 16px; border-left: 4px solid #0f6b3a; padding-left: 10px; margin: 22px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #444; }
+  input, select, textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 13px; }
+  textarea { height: 65px; resize: vertical; }
+  #durum { margin-top: 10px; font-weight: bold; font-size: 13px; }
+</style>
 </head>
 <body>
-<div class="container">
-    <h2>EMİNEVİM — AI & Şartname Denetimli Değerleme Raporu</h2>
-    <div class="ocr-box">
-        <label style="font-size:14px; color:#004d25;">📄 WebTapu (TAKBİS), Ruhsat, İskan, EKB, İmar ve UAVT Belgelerini Çoklu Seçip Yükleyin:</label>
-        <input type="file" id="belgeler" multiple accept=".pdf,.png,.jpg,.jpeg" style="margin-top:8px; background:white;">
-        <button type="button" class="btn-ai" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Raporu Hazırla</button>
-        <div id="durum_mesaji"></div>
+<div class="wrap">
+  <h1>EMİNEVİM — AI & Şartname Denetimli Değerleme Raporu</h1>
+  <div class="ocr-box">
+    <label style="font-size:14px;color:#0f6b3a;">📄 WebTapu (TAKBİS), Ruhsat, İskan, EKB, İmar ve UAVT Belgelerini Çoklu Seçip Yükleyin:</label>
+    <input type="file" id="belgeler" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" style="background:#fff;">
+    <button type="button" class="btn-ocr" onclick="belgeleriOku()">✨ Tüm Belgeleri Oku ve Alanları Doldur</button>
+    <div id="durum"></div>
+  </div>
+
+  <form action="/" method="POST" enctype="multipart/form-data">
+    <h2>1. Müşteri, Tarih ve Uzman Bilgileri</h2>
+    <div class="grid">
+      <div><label>Rapor Ref No</label><input name="rapor_ref_no"></div>
+      <div><label>Müşteri Başvuru / Üye No</label><input name="musteri_basvuru_no"></div>
+      <div><label>Müşteri Adı Soyadı</label><input name="musteri_adi"></div>
+      <div><label>Talep Tarihi</label><input name="talep_tarihi" placeholder="GG.AA.YYYY"></div>
+      <div><label>Değerleme Tarihi</label><input name="degerleme_tarihi" placeholder="GG.AA.YYYY"></div>
+      <div><label>Raporlama Tarihi</label><input name="raporlama_tarihi" placeholder="GG.AA.YYYY"></div>
     </div>
-    <form action="/rapor-uret" method="post" enctype="multipart/form-data">
-        <h3>1. Müşteri, Adres ve Yönetici Özeti Bilgileri</h3>
-        <div class="grid">
-            <div><label>Rapor Ref No</label><input type="text" name="rapor_ref_no" value="2026EMN5961" required></div>
-            <div><label>Müşteri Başvuru No</label><input type="text" name="musteri_basvuru_no" value="2604328" required></div>
-            <div><label>Müşteri Adı Soyadı</label><input type="text" name="musteri_adi" value="RUKEN YAĞIZ" required></div>
-            <div><label>Talep Tarihi</label><input type="text" name="talep_tarihi" value="26.11.2026"></div>
-            <div><label>Değerleme Tarihi</label><input type="text" name="degerleme_tarihi" value="27.11.2026"></div>
-            <div><label>Raporlama Tarihi</label><input type="text" name="rapor_tarihi" value="30.11.2026"></div>
-            <div><label>UAVT No</label><input type="text" name="uavt_no"></div>
-            <div><label>Enlem (Lat)</label><input type="text" name="enlem"></div>
-            <div><label>Boylam (Lon)</label><input type="text" name="boylam"></div>
-        </div>
-        <div class="grid-2" style="margin-top:10px;">
-            <div><label>Gayrimenkulün Açık Adresi</label><textarea name="acik_adres" rows="2"></textarea></div>
-            <div><label>Çalışmanın Kapsamı</label><textarea name="calisma_kapsami" rows="2"></textarea></div>
-        </div>
-        <h3>3.1 Tapu Kayıt Bilgileri</h3>
-        <div class="grid">
-            <div><label>İli</label><input type="text" name="il" required></div>
-            <div><label>İlçesi</label><input type="text" name="ilce" required></div>
-            <div><label>Mahallesi / Köyü</label><input type="text" name="mahalle" required></div>
-            <div><label>Mevkii</label><input type="text" name="mevkii" value="-"></div>
-            <div><label>Pafta No</label><input type="text" name="pafta"></div>
-            <div><label>Ada No</label><input type="text" name="ada" required></div>
-            <div><label>Parsel No</label><input type="text" name="parsel" required></div>
-            <div><label>Parsel Yüzölçümü (m²)</label><input type="text" name="parsel_alani"></div>
-            <div><label>Taşınmaz ID</label><input type="text" name="tasinmaz_id"></div>
-            <div><label>Ana Gayrimenkul Vasfı</label><input type="text" name="ana_tasinmaz_vasfi"></div>
-            <div><label>Bağımsız Böl. Niteliği</label><input type="text" name="bb_niteligi"></div>
-            <div><label>Blok / Giriş No</label><input type="text" name="blok"></div>
-            <div><label>Kat No</label><input type="text" name="kat"></div>
-            <div><label>Bağ. Böl. No</label><input type="text" name="bb_no"></div>
-            <div><label>Arsa Payı</label><input type="text" name="arsa_payi"></div>
-            <div><label>Cilt No / Sayfa No</label><input type="text" name="cilt_sayfa"></div>
-            <div><label>Yevmiye / Tapu Tarihi</label><input type="text" name="yevmiye_tapu_tarihi"></div>
-            <div><label>Edinme Sebebi</label><input type="text" name="edinme_sebebi"></div>
-            <div><label>Hisse Oranı</label><input type="text" name="hisse_orani"></div>
-            <div style="grid-column: span 2;"><label>Malik / Hisse</label><input type="text" name="malik_hisse"></div>
-        </div>
-        <h3>3.2 Takyidat Bilgileri (Beyan, Şerh, İrtifak, Rehin)</h3>
-        <div class="grid-2">
-            <div><label>Beyanlar Hanesinde</label><textarea name="beyanlar_metni" rows="3"></textarea></div>
-            <div><label>Şerhler Hanesinde</label><textarea name="serhler_metni" rows="3"></textarea></div>
-            <div><label>İrtifaklar Hanesinde</label><textarea name="irtifaklar_metni" rows="3"></textarea></div>
-            <div><label>Rehinler Hanesinde</label><textarea name="rehinler_metni" rows="3"></textarea></div>
-        </div>
-        <div class="grid" style="margin-top:10px;">
-            <div style="grid-column: span 2;"><label>Takyidat Açıklaması</label><textarea name="takyidat_aciklama" rows="3"></textarea></div>
-            <div><label>Eklentisi</label><input type="text" name="eklenti" value="-"></div>
-        </div>
-        <h3>4.1 Resmi Evraklar (Ruhsat, İskan, Proje, EKB)</h3>
-        <div class="grid-2">
-            <div><label>Yapı Ruhsatı Metni</label><textarea name="ruhsat_metni" rows="2"></textarea></div>
-            <div><label>Yapı Kullanma İzin Belgesi (İskan) Metni</label><textarea name="iskan_metni" rows="2"></textarea></div>
-            <div><label>Mimari Proje Metni</label><textarea name="mimari_proje_metni" rows="2"></textarea></div>
-            <div><label>Yapı Kayıt Belgesi - Encümen Kararı</label><textarea name="yapi_kayit_metni" rows="2">Yapı Kayıt Belgesi-encümen kararı bulunmamaktadır.</textarea></div>
-            <div><label>Enerji Kimlik Belgesi (Sınıf, sayı numarası)</label><input type="text" name="ekb_metni"></div>
-            <div><label>Aykırı Yapılaşma Durumu</label><textarea name="aykirilik_metni" rows="2">Taşınmazın mahallinde yapılan incelemelerde; taşınmazın kat ve alan olarak mimari projesine uygun olduğu tespit edilmiştir.</textarea></div>
-        </div>
-        <h3>4.2 İmar Durumu Bilgileri</h3>
-        <div class="grid">
-            <div><label>İmar Lejantı</label><input type="text" name="imar_lejanti"></div>
-            <div><label>İnşaat Nizamı</label><input type="text" name="insaat_nizami"></div>
-            <div><label>TAKS</label><input type="text" name="taks" value="-"></div>
-            <div><label>KAKS (Emsal)</label><input type="text" name="kaks" value="-"></div>
-            <div><label>Hmax</label><input type="text" name="hmax"></div>
-        </div>
-        <div style="margin-top:8px;"><label>İmar Durumu Açıklaması</label><textarea name="imar_aciklama" rows="2"></textarea></div>
-        <div class="sartname-box" id="sartname_panel">
-            <label style="font-size:13px; color:#92400e; margin-bottom:8px;">⚖️ EMİNEVİM ŞARTNAME KABULLERİ (OTOMATİK DENETİM SONUCU)</label>
-            <div class="grid">
-                <div><label>Tetiklenen Şartname Maddesi</label><input type="text" name="tetiklenen_sartname_maddeleri" value="Standart (Temiz Kayıt)" readonly></div>
-                <div><label>Satış Kabiliyeti</label>
-                    <select name="satis_kabiliyeti" id="satis_kabiliyeti">
-                        <option value="Satılabilir">Satılabilir</option>
-                        <option value="Alıcısı Az">Alıcısı Az</option>
-                        <option value="Satışı Zor">Satışı Zor</option>
-                        <option value="Satılamaz">Satılamaz</option>
-                    </select>
-                </div>
-                <div><label>Yasal Durum Değeri / RBT</label>
-                    <div style="display:flex; gap:5px;">
-                        <select name="yasal_deger_verilir_mi" id="yasal_deger_verilir_mi" onchange="hesapla()">
-                            <option value="EVET">Yasal Değer: EVET</option>
-                            <option value="HAYIR">Yasal Değer: HAYIR (0 TL)</option>
-                        </select>
-                        <input type="text" name="rbt_durumu" value="YOK" style="width:70px; text-align:center; font-weight:bold;" readonly>
-                    </div>
-                </div>
-            </div>
-            <div style="margin-top:8px;"><label>Şartname Gereği Rapora Eklenecek Zorunlu Uzman Görüşü Notu</label><textarea name="sartname_zorunlu_notlar" rows="2"></textarea></div>
-        </div>
-        <h3>Nihai Değer ve Kapak Fotoğrafı</h3>
-        <div class="grid">
-            <div><label>Brüt Alan (m²)</label><input type="number" id="brut_alan" name="brut_alan" value="78" oninput="hesapla()" required></div>
-            <div><label>Takdir Birim m² Değeri (TL)</label><input type="number" id="birim_deger" value="44872" oninput="hesapla()"></div>
-            <div><label>Birim Kira (TL/m²)</label><input type="number" id="birim_kira" value="320" oninput="hesapla()"></div>
-        </div>
-        <div class="ozet-kutu" id="canli_ozet">Mevcut Piyasa: 3.500.000 TL | Yasal Durum: 3.500.000 TL | Acil Satış (%90): 3.150.000 TL</div>
-        <input type="hidden" id="piyasa_degeri" name="piyasa_degeri" value="3.500.000">
-        <input type="hidden" id="acil_satis_degeri" name="acil_satis_degeri" value="3.150.000">
-        <input type="hidden" id="yasal_piyasa_degeri" name="yasal_piyasa_degeri" value="3.500.000">
-        <input type="hidden" id="yasal_acil_satis_degeri" name="yasal_acil_satis_degeri" value="3.150.000">
-        <input type="hidden" id="aylik_kira" name="aylik_kira" value="25.000">
-        <input type="hidden" id="yillik_kira" name="yillik_kira" value="300.000">
-        <div style="margin-top:15px; background:#f8fafc; padding:12px; border:2px dashed #009245; border-radius:6px;">
-            <label style="color:#004d25; font-size:13px;">📸 Kapak Fotoğrafı Seçin (Bina Dış Cephe Görseli - JPG / PNG)</label>
-            <input type="file" name="kapak_foto_dosya" accept="image/*" style="margin-top:6px;">
-        </div>
-        <button type="submit" class="btn">WORD (.DOCX) RAPORUNU OLUŞTUR VE İNDİR</button>
-    </form>
+    <div class="grid-2" style="margin-top:12px;">
+      <div>
+        <label>Hazırlayan Değerleme Uzmanı</label>
+        <select name="hazirlayan_uzman">
+          <option value="SITKI MURAT İZCİ – SPK LİSANS NO 404560">SITKI MURAT İZCİ – SPK LİSANS NO 404560</option>
+          <option value="HALİL BONCUK – SPK LİSANS NO 411187">HALİL BONCUK – SPK LİSANS NO 411187</option>
+          <option value="GÜLCİN ŞAHİN – SPK LİSANS NO 401562">GÜLCİN ŞAHİN – SPK LİSANS NO 401562</option>
+        </select>
+      </div>
+      <div>
+        <label>Raporu Kontrol Eden Uzman</label>
+        <select name="kontrol_uzman">
+          <option value="GÜLCİN ŞAHİN – SPK LİSANS NO 401562">GÜLCİN ŞAHİN – SPK LİSANS NO 401562</option>
+          <option value="SITKI MURAT İZCİ – SPK LİSANS NO 404560">SITKI MURAT İZCİ – SPK LİSANS NO 404560</option>
+          <option value="HALİL BONCUK – SPK LİSANS NO 411187">HALİL BONCUK – SPK LİSANS NO 411187</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>2. Tapu, Adres, UAVT ve Koordinat Bilgileri</h2>
+    <div class="grid">
+      <div><label>İl</label><input name="il"></div>
+      <div><label>İlçe</label><input name="ilce"></div>
+      <div><label>Tapu Mahallesi</label><input name="mahalle"></div>
+      <div><label>Ada</label><input name="ada"></div>
+      <div><label>Parsel</label><input name="parsel"></div>
+      <div><label>Taşınmaz ID</label><input name="tasinmaz_id"></div>
+      <div><label>Blok</label><input name="blok"></div>
+      <div><label>Kat</label><input name="kat"></div>
+      <div><label>Bağımsız Bölüm No</label><input name="bb_no"></div>
+      <div><label>BB Niteliği (MESKEN/KONUT)</label><input name="bb_niteligi"></div>
+      <div><label>Arsa Payı</label><input name="arsa_payi"></div>
+      <div><label>Ana Taşınmaz Vasfı</label><input name="ana_tasinmaz_vasfi"></div>
+      <div><label>UAVT No</label><input name="uavt_no"></div>
+      <div><label>UAVT Mahalle</label><input name="uavt_mahalle"></div>
+      <div><label>UAVT Sokak / Cadde</label><input name="uavt_sokak"></div>
+      <div><label>UAVT Dış Kapı No</label><input name="uavt_dis_kapi"></div>
+      <div><label>Enlem</label><input name="enlem"></div>
+      <div><label>Boylam</label><input name="boylam"></div>
+    </div>
+    <div class="grid-2" style="margin-top:12px;">
+      <div><label>Açık Adres (Boş bırakılırsa otomatik oluşur)</label><input name="acik_adres"></div>
+      <div><label>Kapak Fotoğrafı (Sayfa 2)</label><input type="file" name="kapak_foto_dosya" accept="image/*"></div>
+    </div>
+
+    <h2>3. Yasal Evraklar, İmar, Alan ve Nihai Değerler</h2>
+    <div class="grid">
+      <div><label>Yasal Brüt Alan (m²)</label><input name="yasal_alan"></div>
+      <div><label>Mevcut Brüt Alan (m²)</label><input name="mevcut_alan"></div>
+      <div><label>Satış Kabiliyeti</label>
+        <select name="satis_kabiliyeti">
+          <option value="Satılabilir">Satılabilir</option>
+          <option value="Alıcısı Az">Alıcısı Az</option>
+          <option value="Satışı Zor">Satışı Zor</option>
+          <option value="Satılamaz">Satılamaz</option>
+        </select>
+      </div>
+      <div><label>Yasal Piyasa Değeri (TL)</label><input name="yasal_piyasa_degeri"></div>
+      <div><label>Mevcut Piyasa Değeri (TL)</label><input name="piyasa_degeri"></div>
+      <div><label>Yasal Acil Satış Değeri (TL)</label><input name="yasal_acil_satis_degeri"></div>
+      <div><label>Mevcut Acil Satış Değeri (TL)</label><input name="acil_satis_degeri"></div>
+      <div><label>İskan Tarihi</label><input name="iskan_tarihi"></div>
+      <div><label>İskan No</label><input name="iskan_no"></div>
+      <div><label>İmar Lejantı</label><input name="imar_lejanti"></div>
+      <div><label>İnşaat Nizamı</label><input name="insaat_nizami"></div>
+      <div><label>Hmax / Kat Adedi</label><input name="hmax"></div>
+    </div>
+
+    <input type="hidden" name="takbis_sorgu_tarihi"><input type="hidden" name="beyanlar_listesi"><input type="hidden" name="serhler_listesi">
+    <input type="hidden" name="irtifaklar_listesi"><input type="hidden" name="ipotekler_listesi"><input type="hidden" name="ruhsatlar_listesi">
+    <input type="hidden" name="proje_onay_tarihi"><input type="hidden" name="ekb_sinifi"><input type="hidden" name="ekb_no">
+    <input type="hidden" name="ekb_verilis_tarihi"><input type="hidden" name="ekb_gecerlilik_tarihi"><input type="hidden" name="ykb_tarihi">
+    <input type="hidden" name="ykb_no"><input type="hidden" name="encumen_ozeti"><input type="hidden" name="parsel_alani">
+    <input type="hidden" name="pafta"><input type="hidden" name="mevkii"><input type="hidden" name="cilt_sayfa">
+    <input type="hidden" name="yevmiye_tapu_tarihi"><input type="hidden" name="edinme_sebebi"><input type="hidden" name="hisse_orani">
+    <input type="hidden" name="malik_hisse"><input type="hidden" name="eklenti"><input type="hidden" name="imar_belge_tarihi">
+    <input type="hidden" name="imar_belge_sayisi"><input type="hidden" name="imar_plan_tarihi"><input type="hidden" name="taks"><input type="hidden" name="kaks">
+
+    <button type="submit" class="btn-sub">📥 Word Raporunu Oluştur ve İndir</button>
+  </form>
 </div>
+
+<script>
+async function belgeleriOku() {
+  const inp = document.getElementById("belgeler");
+  const durum = document.getElementById("durum");
+  const files = Array.from(inp.files || []);
+  if (!files.length) { alert("Lütfen önce belgeleri seçin."); return; }
+  const birlesik = {};
+  for (let i = 0; i < files.length; i += 3) {
+    const grup = files.slice(i, i + 3);
+    durum.style.color = "#0f6b3a";
+    durum.innerText = `⏳ ${i + 1}-${Math.min(i + 3, files.length)} / ${files.length} dosya okunuyor...`;
+    const fd = new FormData();
+    grup.forEach(f => fd.append("dosyalar", f));
+    const res = await fetch("/ocr-oku", { method: "POST", body: fd });
+    const txt = await res.text();
+    let veri = {};
+    try { veri = JSON.parse(txt); } catch (e) { durum.style.color = "red"; durum.innerText = "Sunucu yanıt hatası: " + txt.slice(0, 120); return; }
+    if (veri.error) { durum.style.color = "red"; durum.innerText = "Hata: " + veri.error; return; }
+    for (const [k, v] of Object.entries(veri)) {
+      if (Array.isArray(v) && v.length) birlesik[k] = (birlesik[k] || []).concat(v);
+      else if (v && String(v).trim() && String(v).trim() !== "-") birlesik[k] = v;
+      else if (!(k in birlesik)) birlesik[k] = v;
+    }
+  }
+  for (const [k, v] of Object.entries(birlesik)) {
+    const el = document.querySelector(`[name="${k}"]`);
+    if (el && v !== null && v !== undefined) el.value = typeof v === "object" ? JSON.stringify(v) : v;
+  }
+  durum.style.color = "#0f6b3a";
+  durum.innerText = `✅ ${files.length} dosyanın tamamı başarıyla okundu! Eksik kalan değerleri doldurup raporu indirebilirsiniz.`;
+}
+</script>
 </body>
 </html>
