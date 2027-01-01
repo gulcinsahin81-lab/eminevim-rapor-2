@@ -7,18 +7,24 @@ from google import genai
 from google.genai import types
 from eminevim_kurallari import hazirla
 from PIL import Image
+from pypdf import PdfReader
 import json, traceback, os, html, io, time
 
-OCR_PROMPT = "Tum belgelerin TUM SAYFALARINI eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil. Talep Kapagindan TALEP NO alanini rapor_ref_no, TALEP TARIHI alanini talep_tarihi, MUSTERI ADI alanini musteri_adi olarak oku. Tahsisat Talep Dilekcesinden nolu uyenizim ifadesindeki uye numarasini musteri_basvuru_no olarak oku. TAKBIS TAPU KAYIT ORNEGI belgesinin TUM SATIRLARINI eksiksiz oku: il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani (Yuzolcumu m2), tasinmaz_id (Zemin/Tasinmaz No), ana_tasinmaz_vasfi (Ana Tasinmaz Niteligi), bb_niteligi (Bagimsiz Bolum Niteligi), blok (SADECE TAKBIS Blok sutunundan harf/rakam olarak al, yoksa bos birak), kat, bb_no (Bagimsiz Bolum No), arsa_payi, cilt_sayfa (Cilt/Sayfa No), malik_hisse (Malik Adi Soyadi), hisse_orani (Hisse Pay/Payda), edinme_sebebi, yevmiye_tapu_tarihi (Tapu Tarihi ve Yevmiye No), takbis_sorgu_tarihi (Belge uzerindeki sorgu/olusturma tarihi), beyanlar_listesi ([{aciklama, tarih, yevmiye}]), serhler_listesi ([{aciklama, tarih, yevmiye}]), irtifaklar_listesi ([{aciklama, tarih, yevmiye}]), ipotekler_listesi ([{alacakli, bedel, derece, tarih, yevmiye}]). UAVT ekranindan uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi ayir. TKGM Parsel Sorgu gorselinden enlem ve boylam oku. Sadece bu belgede bulunan alanlari doldur, bulamadiklarini bos string veya bos liste birak. JSON anahtarlari: rapor_ref_no, musteri_basvuru_no, musteri_adi, talep_tarihi, il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani, tasinmaz_id, uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi, enlem, boylam, ana_tasinmaz_vasfi, bb_niteligi, blok, kat, bb_no, arsa_payi, cilt_sayfa, yevmiye_tapu_tarihi, edinme_sebebi, hisse_orani, malik_hisse, takbis_sorgu_tarihi, beyanlar_listesi, serhler_listesi, irtifaklar_listesi, ipotekler_listesi, eklenti, ruhsatlar_listesi, proje_onay_tarihi, iskan_tarihi, iskan_no, ekb_sinifi, ekb_no, ekb_verilis_tarihi, ekb_gecerlilik_tarihi, ykb_tarihi, ykb_no, encumen_ozeti, imar_belge_tarihi, imar_belge_sayisi, imar_plan_tarihi, imar_lejanti, insaat_nizami, taks, kaks, hmax."
+OCR_PROMPT = "Asagida yuklenen belgenin hem dosyasi hem de PDF icinden sokulen HAM METNI verilmistir. Belgenin TUM SAYFALARINI eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil. Talep Kapagindan TALEP NO alanini rapor_ref_no, TALEP TARIHI alanini talep_tarihi, MUSTERI ADI alanini musteri_adi olarak oku. Tahsisat Talep Dilekcesinden nolu uyenizim ifadesindeki uye numarasini musteri_basvuru_no olarak oku. TAKBIS TAPU KAYIT ORNEGI belgesinin TUM SATIRLARINI eksiksiz oku: il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani (Yuzolcumu m2), tasinmaz_id (Zemin/Tasinmaz No), ana_tasinmaz_vasfi (Ana Tasinmaz Niteligi), bb_niteligi (Bagimsiz Bolum Niteligi), blok (SADECE TAKBIS Blok sutunundan harf/rakam olarak al, yoksa bos birak), kat, bb_no (Bagimsiz Bolum No), arsa_payi, cilt_sayfa (Cilt/Sayfa No), malik_hisse (Malik Adi Soyadi), hisse_orani (Hisse Pay/Payda), edinme_sebebi, yevmiye_tapu_tarihi (Tapu Tarihi ve Yevmiye No), takbis_sorgu_tarihi (Belge uzerindeki sorgu/olusturma tarihi), beyanlar_listesi ([{aciklama, tarih, yevmiye}]), serhler_listesi ([{aciklama, tarih, yevmiye}]), irtifaklar_listesi ([{aciklama, tarih, yevmiye}]), ipotekler_listesi ([{alacakli, bedel, derece, tarih, yevmiye}]). UAVT ekranindan uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi ayir. TKGM Parsel Sorgu gorselinden enlem ve boylam oku. Sadece bu belgede bulunan alanlari doldur, bulamadiklarini bos string veya bos liste birak. JSON anahtarlari: rapor_ref_no, musteri_basvuru_no, musteri_adi, talep_tarihi, il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani, tasinmaz_id, uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi, enlem, boylam, ana_tasinmaz_vasfi, bb_niteligi, blok, kat, bb_no, arsa_payi, cilt_sayfa, yevmiye_tapu_tarihi, edinme_sebebi, hisse_orani, malik_hisse, takbis_sorgu_tarihi, beyanlar_listesi, serhler_listesi, irtifaklar_listesi, ipotekler_listesi, eklenti, ruhsatlar_listesi, proje_onay_tarihi, iskan_tarihi, iskan_no, ekb_sinifi, ekb_no, ekb_verilis_tarihi, ekb_gecerlilik_tarihi, ykb_tarihi, ykb_no, encumen_ozeti, imar_belge_tarihi, imar_belge_sayisi, imar_plan_tarihi, imar_lejanti, insaat_nizami, taks, kaks, hmax."
+
+def pdf_metin_cikar(data, fn):
+    if not fn.lower().endswith(".pdf"): return ""
+    try:
+        r = PdfReader(io.BytesIO(data))
+        txt = "\n".join(p.extract_text() or "" for p in r.pages[:8]).strip()
+        return f"\n--- {fn} HAM METNI ---\n{txt}\n" if txt else ""
+    except Exception: return ""
 
 def gemini_oku(client, icerik):
     son_hata = None
-    for m in ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]:
-        try:
-            return client.models.generate_content(model=m, contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
-        except Exception as e:
-            son_hata = e
-            time.sleep(2.5)
+    for _ in range(3):
+        try: return client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
+        except Exception as e: son_hata = e; time.sleep(2)
     raise son_hata
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,7 +37,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/ocr-oku":
             try:
                 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-                icerik = [OCR_PROMPT] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.walk() if p.get_filename()]
+                icerik, ham_metinler = [OCR_PROMPT], ""
+                for p in msg.walk():
+                    fn = p.get_filename()
+                    if fn:
+                        b = p.get_payload(decode=True)
+                        ham_metinler += pdf_metin_cikar(b, fn)
+                        icerik.append(types.Part.from_bytes(data=b, mime_type=p.get_content_type() or "application/pdf"))
+                if ham_metinler: icerik.append(ham_metinler)
                 res = gemini_oku(client, icerik)
                 out = json.dumps(hazirla(json.loads(res.text)), ensure_ascii=False).encode("utf-8")
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
