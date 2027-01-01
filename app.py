@@ -7,7 +7,7 @@ from docx.shared import Mm
 from google import genai
 from google.genai import types
 from eminevim_kurallari import sartname_denetle, ruhsat_olustur
-import json, traceback, os, html
+import json, traceback, os, html, re
 
 BOS = {"beyanlar_metni": "- Herhangi bir Beyan Kaydı bulunmamaktadır.", "serhler_metni": "- Herhangi bir Şerh Kaydı bulunmamaktadır.", "irtifaklar_metni": "- Herhangi bir İrtifak Kaydı bulunmamaktadır.", "rehinler_metni": "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır.", "eklenti": "-", "mevkii": "-", "taks": "-", "kaks": "-", "hmax": "-", "aykirilik_metni": "Taşınmazın mahallinde yapılan incelemelerde; taşınmazın kat ve alan olarak mimari projesine uygun olduğu tespit edilmiştir."}
 
@@ -15,6 +15,10 @@ def tr_up(s):
     return str(s).replace("i", "İ").replace("ı", "I").upper().strip()
 
 def hazirla(v):
+    r_no = tr_up(v.get("rapor_ref_no", "")).replace("EMİNEVİM", "EMN").replace("EMINEVIM", "EMN").replace("-", "").replace(" ", "")
+    if r_no: v["rapor_ref_no"] = r_no
+    u_no = re.sub(r"[^0-9]", "", str(v.get("musteri_basvuru_no", "")))
+    if u_no: v["musteri_basvuru_no"] = u_no
     bel = (str(v.get("ilce", "")).strip().title() + " Belediyesi") if str(v.get("ilce", "")).strip() else "İlgili Belediye"
     v["ruhsat_metni"] = ruhsat_olustur(v, bel)
     it, ino = str(v.get("iskan_tarihi", "")).strip(), str(v.get("iskan_no", "")).strip()
@@ -60,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
                 nl = chr(13) + chr(10)
                 msg = BytesParser(policy=default).parsebytes(("Content-Type: " + self.headers["Content-Type"] + nl + nl).encode("utf-8") + raw)
-                prompt = 'Tum belgelerin TUM SAYFALARINI (TAKBIS, Ruhsat, Iskan, EKB, Imar, UAVT, Zemin) eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). JSON dondur: {"il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","uavt_no":"","uavt_mahalle":"","uavt_sokak":"","uavt_dis_kapi":"","enlem":"","boylam":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
+                prompt = 'Tum belgelerin TUM SAYFALARINI (Talep Kapagi, Tahsisat Talep Dilekcesi, TAKBIS, Ruhsat, Iskan, EKB, Imar, UAVT, Zemin) eksiksiz oku (tarihler GG.AA.YYYY, SN kodlarini sil). Talep Kapagindan TALEP NO (orn 2026-EMINEVIM-6526) alanini rapor_ref_no olarak, TALEP TARIHI alanini talep_tarihi olarak, MUSTERI ADI alanini musteri_adi olarak oku. Tahsisat Talep Dilekcesinden "... nolu uyenizim" ifadesindeki uye numarasini (orn 2.863.532) musteri_basvuru_no olarak oku. JSON dondur: {"rapor_ref_no":"","musteri_basvuru_no":"","musteri_adi":"","talep_tarihi":"","il":"","ilce":"","mahalle":"","mevkii":"-","pafta":"","ada":"","parsel":"","parsel_alani":"","tasinmaz_id":"","uavt_no":"","uavt_mahalle":"","uavt_sokak":"","uavt_dis_kapi":"","enlem":"","boylam":"","ana_tasinmaz_vasfi":"","bb_niteligi":"","blok":"","kat":"","bb_no":"","arsa_payi":"","cilt_sayfa":"","yevmiye_tapu_tarihi":"","edinme_sebebi":"","hisse_orani":"","malik_hisse":"","takbis_sorgu_tarihi":"","beyanlar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"serhler_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"irtifaklar_listesi":[{"aciklama":"","tarih":"","yevmiye":""}],"ipotekler_listesi":[{"alacakli":"","bedel":"","derece":"","tarih":"","yevmiye":""}],"eklenti":"-","ruhsatlar_listesi":[{"tarih":"","no":"","tur":"","kat_detay":"","bb_sayisi":"","sinif":"","alan":"","gecerlilik":""}],"proje_onay_tarihi":"","iskan_tarihi":"","iskan_no":"","ekb_sinifi":"","ekb_no":"","ekb_verilis_tarihi":"","ekb_gecerlilik_tarihi":"","ykb_tarihi":"","ykb_no":"","encumen_ozeti":"","imar_belge_tarihi":"","imar_belge_sayisi":"","imar_plan_tarihi":"","imar_lejanti":"","insaat_nizami":"","taks":"-","kaks":"-","hmax":""}'
                 icerik = [prompt] + [types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf") for p in msg.iter_parts() if p.get_filename()]
                 res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=icerik, config=types.GenerateContentConfig(response_mime_type="application/json"))
                 self.send_response(200); self.send_header("Content-Type", "application/json; charset=utf-8"); self.end_headers()
