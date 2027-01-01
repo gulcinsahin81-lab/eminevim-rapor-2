@@ -60,14 +60,15 @@ def hazirla(v):
     kat_up = f"{kat_raw}. KAT" if kat_raw.isdigit() else (f"{tr_up(kat_raw)} KAT" if "KAT" not in tr_up(kat_raw) else tr_up(kat_raw))
     kat_t = f"{kat_raw}. Kat" if kat_raw.isdigit() else tr_tit(kat_up)
     v["kat"] = kat_up
-    blk_raw = re.sub(r"\bBLOK\b", "", tr_up(v.get("blok", ""))).strip(" .-/,")
-    v["blok"] = blk_raw if blk_raw not in ["", "-", "YOK", "NONE"] else ""
+    blk_clean = re.sub(r"\bBLOK\b", "", tr_up(v.get("blok", ""))).strip(" .-/,")
+    blk_clean = "" if blk_clean in ["", "-", "YOK", "NONE", "NULL", "ANA"] else blk_clean
+    v["blok"] = blk_clean if blk_clean else "-"
     mah_up = tr_up(v.get("mahalle", ""))
     if mah_up and "MAHALLESİ" not in mah_up: mah_up += " MAHALLESİ"
     v["kapak_satir1"] = f"{tr_up(v.get('il',''))} İLİ / {tr_up(v.get('ilce',''))} İLÇESİ / {mah_up}"
-    blk_k = f"{v['blok']} BLOK / " if v["blok"] else ""
+    blk_k = f"{blk_clean} BLOK / " if blk_clean else ""
     v["kapak_satir2"] = f"{tr_up(v.get('ada',''))} ADA / {tr_up(v.get('parsel',''))} PARSEL / {blk_k}{kat_up} / {tr_up(v.get('bb_no',''))} NOLU {tr_up(v.get('bb_niteligi','KONUT'))}"
-    blk_t = f"{v['blok']} Blok, " if v["blok"] else ""
+    blk_t = f"{blk_clean} Blok, " if blk_clean else ""
     nit_low = tr_up(v.get("bb_niteligi", "MESKEN")).lower()
     nit_ek = "konutun" if "konut" in nit_low else ("dükkanın" if "dükkan" in nit_low else ("işyerinin" if "işyeri" in nit_low else "meskenin"))
     v["calisma_kapsami"] = f"{il_t} ili, {ilce_t} ilçesi, {mah_t} Mahallesi, {v.get('ada','')} Ada, {v.get('parsel','')} Parsel, {blk_t}{kat_t}, {v.get('bb_no','')} bağımsız bölüm numaralı {nit_ek} güncel piyasa değer tespiti."
@@ -87,4 +88,46 @@ def hazirla(v):
     v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("■" if sk=="Satılabilir" else "□"), ("■" if sk=="Alıcısı Az" else "□"), ("■" if sk=="Satışı Zor" else "□"), ("■" if sk=="Satılamaz" else "□")
     if not str(v.get("ozet_imar_analiz", "")).strip(): v["ozet_imar_analiz"] = f"Taşınmaz Parseli mevcut durumda {tr_tit(v.get('insaat_nizami','-'))}, {tr_tit(v.get('hmax','-'))} – {tr_tit(v.get('imar_lejanti','-'))} imarlı olması nedeniyle Ana Gayrimenkulün yeniden inşa edilmesi durumunda bina kat sayısında azalma olmayacaktır."
     v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Emsal taşınmazlar konu taşınmaza yakın olan ve yakın zamanda satışa söz konusu olmuş taşınmazlardan seçilmiştir. Değerlemeye konu taşınmaz ile emsal taşınmazların benzer özelliklerde ve birbirlerine baz alınabilecek nitelikte olduğu kanaatiyle taşınmaza değer takdirinde bulunmuştur. {v.get('sartname_zorunlu_notlar','')}".strip()
-    return v
+return v
+---
+
+### Adım 2: `arayuz.html` Dosyasında TAKBİS Önceliğini Kilitleyin
+GitHub'da **`arayuz.html`** dosyasını açıp en alttaki `<script>...</script>` bloğunu aşağıdakinin tamamıyla değiştirin (böylece **TAKBİS** dosyası ilk sırada okunur ve blok/ada/parsel/kat gibi temel tapu verilerini sonraki belgeler bozamaz):
+
+```html
+<script>
+async function belgeleriOku() {
+  const inp = document.getElementById("belgeler");
+  const durum = document.getElementById("durum");
+  const files = Array.from(inp.files || []).sort((a, b) => (b.name.toLowerCase().includes("takbis") ? 1 : 0) - (a.name.toLowerCase().includes("takbis") ? 1 : 0));
+  if (!files.length) { alert("Lütfen önce belgeleri seçin."); return; }
+  const birlesik = {};
+  const tapuKilit = ["il", "ilce", "mahalle", "ada", "parsel", "blok", "kat", "bb_no", "arsa_payi", "tasinmaz_id", "bb_niteligi", "ana_tasinmaz_vasfi"];
+  for (let i = 0; i < files.length; i += 3) {
+    const grup = files.slice(i, i + 3);
+    durum.style.color = "#0f6b3a";
+    durum.innerText = `⏳ ${i + 1}-${Math.min(i + 3, files.length)} / ${files.length} dosya okunuyor...`;
+    const fd = new FormData();
+    grup.forEach(f => fd.append("dosyalar", f));
+    const res = await fetch("/ocr-oku", { method: "POST", body: fd });
+    const txt = await res.text();
+    let veri = {};
+    try { veri = JSON.parse(txt); } catch (e) { durum.style.color = "red"; durum.innerText = "Sunucu yanıt hatası: " + txt.slice(0, 120); return; }
+    if (veri.error) { durum.style.color = "red"; durum.innerText = "Hata: " + veri.error; return; }
+    for (const [k, v] of Object.entries(veri)) {
+      if (tapuKilit.includes(k) && birlesik[k] && String(birlesik[k]).trim() !== "") continue;
+      if (Array.isArray(v) && v.length) birlesik[k] = (birlesik[k] || []).concat(v);
+      else if (v && String(v).trim()) birlesik[k] = v;
+      else if (!(k in birlesik)) birlesik[k] = v;
+    }
+  }
+  for (const [k, v] of Object.entries(birlesik)) {
+    const el = document.querySelector(`[name="${k}"]`);
+    if (el && v !== null && v !== undefined) el.value = typeof v === "object" ? JSON.stringify(v) : v;
+  }
+  durum.style.color = "#0f6b3a";
+  durum.innerText = `✅ ${files.length} dosyanın tamamı başarıyla okundu! Blok ve diğer alanları kontrol edip raporu indirebilirsiniz.`;
+}
+</script>
+</body>
+</html>
