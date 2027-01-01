@@ -93,6 +93,8 @@ class Handler(BaseHTTPRequestHandler):
             with open(dosya, "rb") as f: data = f.read()
             self.send_response(200); self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); self.send_header("Content-Disposition", f'attachment; filename="{dosya}"'); self.end_headers(); self.wfile.write(data)
         except Exception:
-            self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"<pre>{traceback.format_exc()}</pre>".encode("utf-8"))
+            self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); import html
+self.send_response(500); self.send_header("Content-type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(f"<pre>{html.escape(traceback.format_exc())}</pre>".encode("utf-8"))
+)
 
 HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), Handler).serve_forever()
