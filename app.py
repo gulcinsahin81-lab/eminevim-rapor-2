@@ -83,9 +83,12 @@ class Handler(BaseHTTPRequestHandler):
                 form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
             form = hazirla(form)
             doc = DocxTemplate("sablon.docx")
-            if kapak_bytes:
-                with open("temp_kapak.jpg", "wb") as kf: kf.write(kapak_bytes)
+                        if kapak_bytes:
+                from PIL import Image
+                import io
+                Image.open(io.BytesIO(kapak_bytes)).convert("RGB").save("temp_kapak.jpg", "JPEG", quality=92)
                 form["kapak_foto"] = InlineImage(doc, "temp_kapak.jpg", width=Mm(170))
+
             else: form["kapak_foto"] = ""
             form["musteri_bilgisi"] = f"{form.get('musteri_adi','')}-{form.get('musteri_basvuru_no','')}"
             dosya = f"Rapor_{form.get('ada','0')}_{form.get('parsel','0')}_BB{form.get('bb_no','0')}.docx"
