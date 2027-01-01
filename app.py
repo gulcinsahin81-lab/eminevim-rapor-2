@@ -7,8 +7,13 @@ from google import genai
 from google.genai import types
 from eminevim_kurallari import hazirla
 from PIL import Image
-from pypdf import PdfReader
-import json, traceback, os, html, io, time
+import json, traceback, os, html, io, time, subprocess, sys
+
+try:
+    from pypdf import PdfReader
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "pypdf"])
+    from pypdf import PdfReader
 
 OCR_PROMPT = "Asagida yuklenen belgenin hem dosyasi hem de PDF icinden sokulen HAM METNI verilmistir. Belgenin TUM SAYFALARINI eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil. Talep Kapagindan TALEP NO alanini rapor_ref_no, TALEP TARIHI alanini talep_tarihi, MUSTERI ADI alanini musteri_adi olarak oku. Tahsisat Talep Dilekcesinden nolu uyenizim ifadesindeki uye numarasini musteri_basvuru_no olarak oku. TAKBIS TAPU KAYIT ORNEGI belgesinin TUM SATIRLARINI eksiksiz oku: il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani (Yuzolcumu m2), tasinmaz_id (Zemin/Tasinmaz No), ana_tasinmaz_vasfi (Ana Tasinmaz Niteligi), bb_niteligi (Bagimsiz Bolum Niteligi), blok (SADECE TAKBIS Blok sutunundan harf/rakam olarak al, yoksa bos birak), kat, bb_no (Bagimsiz Bolum No), arsa_payi, cilt_sayfa (Cilt/Sayfa No), malik_hisse (Malik Adi Soyadi), hisse_orani (Hisse Pay/Payda), edinme_sebebi, yevmiye_tapu_tarihi (Tapu Tarihi ve Yevmiye No), takbis_sorgu_tarihi (Belge uzerindeki sorgu/olusturma tarihi), beyanlar_listesi ([{aciklama, tarih, yevmiye}]), serhler_listesi ([{aciklama, tarih, yevmiye}]), irtifaklar_listesi ([{aciklama, tarih, yevmiye}]), ipotekler_listesi ([{alacakli, bedel, derece, tarih, yevmiye}]). UAVT ekranindan uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi ayir. TKGM Parsel Sorgu gorselinden enlem ve boylam oku. Sadece bu belgede bulunan alanlari doldur, bulamadiklarini bos string veya bos liste birak. JSON anahtarlari: rapor_ref_no, musteri_basvuru_no, musteri_adi, talep_tarihi, il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani, tasinmaz_id, uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi, enlem, boylam, ana_tasinmaz_vasfi, bb_niteligi, blok, kat, bb_no, arsa_payi, cilt_sayfa, yevmiye_tapu_tarihi, edinme_sebebi, hisse_orani, malik_hisse, takbis_sorgu_tarihi, beyanlar_listesi, serhler_listesi, irtifaklar_listesi, ipotekler_listesi, eklenti, ruhsatlar_listesi, proje_onay_tarihi, iskan_tarihi, iskan_no, ekb_sinifi, ekb_no, ekb_verilis_tarihi, ekb_gecerlilik_tarihi, ykb_tarihi, ykb_no, encumen_ozeti, imar_belge_tarihi, imar_belge_sayisi, imar_plan_tarihi, imar_lejanti, insaat_nizami, taks, kaks, hmax."
 
