@@ -1,10 +1,15 @@
-import re
+import re, json
 
 BOS = {"beyanlar_metni": "- Herhangi bir Beyan Kaydı bulunmamaktadır.", "serhler_metni": "- Herhangi bir Şerh Kaydı bulunmamaktadır.", "irtifaklar_metni": "- Herhangi bir İrtifak Kaydı bulunmamaktadır.", "rehinler_metni": "- Herhangi bir Rehin (İpotek) Kaydı bulunmamaktadır.", "eklenti": "-", "mevkii": "-", "taks": "-", "kaks": "-", "hmax": "-", "aykirilik_metni": "Taşınmaz kat mülkiyetine esas mimari projesiyle blok, kat, kattaki konum, kullanım alanı ve iç mimari olarak uyumlu şekildedir."}
 
 def tr_up(s): return str(s).replace("i", "İ").replace("ı", "I").upper().strip()
 def tr_tit(s): return " ".join(w.replace("I", "ı").replace("İ", "i").lower().capitalize() for w in str(s).strip().split())
-def _liste(val): return [val] if isinstance(val, dict) else ([x for x in val if isinstance(x, (dict, str))] if isinstance(val, list) else [])
+
+def _liste(val):
+    if isinstance(val, str) and val.strip().startswith("["):
+        try: val = json.loads(val)
+        except Exception: pass
+    return [val] if isinstance(val, dict) else ([x for x in val if isinstance(x, (dict, str))] if isinstance(val, list) else [])
 
 def sartname_denetle(v):
     b_list, s_list, i_list, r_list = _liste(v.get("beyanlar_listesi")), _liste(v.get("serhler_listesi")), _liste(v.get("irtifaklar_listesi")), _liste(v.get("ipotekler_listesi"))
@@ -55,12 +60,14 @@ def hazirla(v):
     kat_up = f"{kat_raw}. KAT" if kat_raw.isdigit() else (f"{tr_up(kat_raw)} KAT" if "KAT" not in tr_up(kat_raw) else tr_up(kat_raw))
     kat_t = f"{kat_raw}. Kat" if kat_raw.isdigit() else tr_tit(kat_up)
     v["kat"] = kat_up
-    blk_raw, mah_up = tr_up(v.get("blok", "")), tr_up(v.get("mahalle", ""))
+    blk_raw = re.sub(r"\bBLOK\b", "", tr_up(v.get("blok", ""))).strip(" .-/,")
+    v["blok"] = blk_raw if blk_raw not in ["", "-", "YOK", "NONE"] else ""
+    mah_up = tr_up(v.get("mahalle", ""))
     if mah_up and "MAHALLESİ" not in mah_up: mah_up += " MAHALLESİ"
     v["kapak_satir1"] = f"{tr_up(v.get('il',''))} İLİ / {tr_up(v.get('ilce',''))} İLÇESİ / {mah_up}"
-    blk_k = f"{blk_raw} BLOK / " if blk_raw not in ["", "-", "YOK"] else ""
+    blk_k = f"{v['blok']} BLOK / " if v["blok"] else ""
     v["kapak_satir2"] = f"{tr_up(v.get('ada',''))} ADA / {tr_up(v.get('parsel',''))} PARSEL / {blk_k}{kat_up} / {tr_up(v.get('bb_no',''))} NOLU {tr_up(v.get('bb_niteligi','KONUT'))}"
-    blk_t = f"{blk_raw} Blok, " if blk_raw not in ["", "-", "YOK"] else ""
+    blk_t = f"{v['blok']} Blok, " if v["blok"] else ""
     nit_low = tr_up(v.get("bb_niteligi", "MESKEN")).lower()
     nit_ek = "konutun" if "konut" in nit_low else ("dükkanın" if "dükkan" in nit_low else ("işyerinin" if "işyeri" in nit_low else "meskenin"))
     v["calisma_kapsami"] = f"{il_t} ili, {ilce_t} ilçesi, {mah_t} Mahallesi, {v.get('ada','')} Ada, {v.get('parsel','')} Parsel, {blk_t}{kat_t}, {v.get('bb_no','')} bağımsız bölüm numaralı {nit_ek} güncel piyasa değer tespiti."
@@ -72,12 +79,12 @@ def hazirla(v):
         if str(v.get(ko, "")).strip():
             try: v[ko] = f"{float(str(v[ko]).replace(',', '.')):.6f}"
             except Exception: pass
-    v["ozet_ruhsat_x"] = "☒" if "bulunmaktadır" in v["ruhsat_metni"] else "☐"
-    v["ozet_iskan_x"] = "☒" if "bulunmaktadır" in v["iskan_metni"] else "☐"
-    v["ozet_ykb_x"] = "☒" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else "☐"
-    v["ozet_encumen_x"] = "☒" if ("encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower()) else "☐"
+    v["ozet_ruhsat_x"] = "■" if "bulunmaktadır" in v["ruhsat_metni"] else "□"
+    v["ozet_iskan_x"] = "■" if "bulunmaktadır" in v["iskan_metni"] else "□"
+    v["ozet_ykb_x"] = "■" if ("bulunmaktadır" in v["yapi_kayit_metni"] and "bulunmamaktadır" not in v["yapi_kayit_metni"]) else "□"
+    v["ozet_encumen_x"] = "■" if ("encümen" in v["yapi_kayit_metni"].lower() and "bulunmamaktadır" not in v["yapi_kayit_metni"].lower()) else "□"
     sk = v.get("satis_kabiliyeti", "Satılabilir")
-    v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("☒" if sk=="Satılabilir" else "☐"), ("☒" if sk=="Alıcısı Az" else "☐"), ("☒" if sk=="Satışı Zor" else "☐"), ("☒" if sk=="Satılamaz" else "☐")
+    v["sk_satilabilir"], v["sk_alicisi_az"], v["sk_satisi_zor"], v["sk_satilamaz"] = ("■" if sk=="Satılabilir" else "□"), ("■" if sk=="Alıcısı Az" else "□"), ("■" if sk=="Satışı Zor" else "□"), ("■" if sk=="Satılamaz" else "□")
     if not str(v.get("ozet_imar_analiz", "")).strip(): v["ozet_imar_analiz"] = f"Taşınmaz Parseli mevcut durumda {tr_tit(v.get('insaat_nizami','-'))}, {tr_tit(v.get('hmax','-'))} – {tr_tit(v.get('imar_lejanti','-'))} imarlı olması nedeniyle Ana Gayrimenkulün yeniden inşa edilmesi durumunda bina kat sayısında azalma olmayacaktır."
     v["ozet_uzman_gorusu"] = f"Taşınmazın değer tespitinde Emsal Karşılaştırma Yöntemi kullanılmıştır. Emsal taşınmazlar konu taşınmaza yakın olan ve yakın zamanda satışa söz konusu olmuş taşınmazlardan seçilmiştir. Değerlemeye konu taşınmaz ile emsal taşınmazların benzer özelliklerde ve birbirlerine baz alınabilecek nitelikte olduğu kanaatiyle taşınmaza değer takdirinde bulunmuştur. {v.get('sartname_zorunlu_notlar','')}".strip()
     return v
