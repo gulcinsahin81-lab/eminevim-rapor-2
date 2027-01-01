@@ -4,29 +4,28 @@ BOS = {"beyanlar_metni": "- Herhangi bir Beyan Kaydı bulunmamaktadır.", "serhl
 
 def tr_up(s): return str(s).replace("i", "İ").replace("ı", "I").upper().strip()
 def tr_tit(s): return " ".join(w.replace("I", "ı").replace("İ", "i").lower().capitalize() for w in str(s).strip().split())
+def _liste(val): return [val] if isinstance(val, dict) else ([x for x in val if isinstance(x, (dict, str))] if isinstance(val, list) else [])
 
 def sartname_denetle(v):
-    b_list = v.get("beyanlar_listesi") or []
-    s_list = v.get("serhler_listesi") or []
-    i_list = v.get("irtifaklar_listesi") or []
-    r_list = v.get("ipotekler_listesi") or []
-    if b_list: v["beyanlar_metni"] = "\n".join(f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" for x in b_list)
-    if s_list: v["serhler_metni"] = "\n".join(f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" for x in s_list)
-    if i_list: v["irtifaklar_metni"] = "\n".join(f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" for x in i_list)
-    if r_list: v["rehinler_metni"] = "\n".join(f"- Alacaklı: {x.get('alacakli','')}, Bedel: {x.get('bedel','')}, Derece: {x.get('derece','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" for x in r_list)
+    b_list, s_list, i_list, r_list = _liste(v.get("beyanlar_listesi")), _liste(v.get("serhler_listesi")), _liste(v.get("irtifaklar_listesi")), _liste(v.get("ipotekler_listesi"))
+    if b_list: v["beyanlar_metni"] = "\n".join((f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" if isinstance(x, dict) else f"- {x}") for x in b_list)
+    if s_list: v["serhler_metni"] = "\n".join((f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" if isinstance(x, dict) else f"- {x}") for x in s_list)
+    if i_list: v["irtifaklar_metni"] = "\n".join((f"- {x.get('aciklama','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" if isinstance(x, dict) else f"- {x}") for x in i_list)
+    if r_list: v["rehinler_metni"] = "\n".join((f"- Alacaklı: {x.get('alacakli','')}, Bedel: {x.get('bedel','')}, Derece: {x.get('derece','')} (Tarih: {x.get('tarih','')}, Yevmiye: {x.get('yevmiye','')})" if isinstance(x, dict) else f"- {x}") for x in r_list)
     tum = (str(v.get("beyanlar_metni","")) + " " + str(v.get("serhler_metni",""))).lower()
     v["rbt_durumu"] = "VAR" if any(k in tum for k in ["haciz", "ihtiyati", "kamulaştırma", "riskli yapı", "şerh"]) else "YOK"
     v["sartname_zorunlu_notlar"] = "Tapu kaydındaki şerh/beyanlar taşınmazın değerini ve satılabilirliğini etkileyebilecek nitelikte olup hukuki süreç takip edilmelidir." if v["rbt_durumu"] == "VAR" else ""
     return v
 
 def ruhsat_olustur(v, bel):
-    rl = v.get("ruhsatlar_listesi") or []
+    rl = _liste(v.get("ruhsatlar_listesi"))
     if rl:
-        satirlar = [f"Taşınmazın konumlu olduğu ana taşınmaza ait {bel} tarafından düzenlenmiş {r.get('tarih','')} tarih ve {r.get('no','')} sayılı {r.get('tur','Yeni Yapı Ruhsatı')} bulunmaktadır." for r in rl]
+        satirlar = [(f"Taşınmazın konumlu olduğu ana taşınmaza ait {bel} tarafından düzenlenmiş {r.get('tarih','')} tarih ve {r.get('no','')} sayılı {r.get('tur','Yeni Yapı Ruhsatı')} bulunmaktadır." if isinstance(r, dict) else str(r)) for r in rl]
         return " ".join(satirlar)
     return str(v.get("ruhsat_metni", "")).strip() or "Yapı ruhsatına ulaşım sağlanamamıştır."
 
 def hazirla(v):
+    if not isinstance(v, dict): return {}
     r_no = tr_up(v.get("rapor_ref_no", "")).replace("EMİNEVİM", "EMN").replace("EMINEVIM", "EMN").replace("-", "").replace(" ", "")
     if r_no: v["rapor_ref_no"] = r_no
     u_no = re.sub(r"[^0-9]", "", str(v.get("musteri_basvuru_no", "")))
