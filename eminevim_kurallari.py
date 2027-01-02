@@ -39,12 +39,13 @@ def ruhsat_olustur(v, bel):
 def hazirla(v):
     if not isinstance(v, dict): return {}
     birlesik = str(v.get("blok_kat_giris_bb", "")).strip()
+    if "/" not in birlesik and "/" in str(v.get("blok", "")): birlesik = str(v.get("blok", "")).strip()
     if "/" in birlesik:
-        parcalar = [p.strip() for p in birlesik.split("/")]
-        if len(parcalar) >= 1 and parcalar[0] and parcalar[0] != "-": v["blok"] = parcalar[0]
-        if len(parcalar) >= 2 and parcalar[1] and parcalar[1] != "-": v["kat"] = parcalar[1]
-        if len(parcalar) >= 3 and parcalar[2]: v["giris"] = parcalar[2]
-        if len(parcalar) >= 4 and parcalar[3] and parcalar[3] != "-": v["bb_no"] = parcalar[3]
+        p = [x.strip() for x in birlesik.split("/")]
+        if len(p) >= 1 and p[0] and p[0] != "-": v["blok"] = p[0]
+        if len(p) >= 2 and p[1] and p[1] != "-": v["kat"] = p[1]
+        if len(p) >= 3 and p[2]: v["giris"] = p[2]
+        if len(p) >= 4 and p[3] and p[3] != "-": v["bb_no"] = p[3]
     r_no = tr_up(v.get("rapor_ref_no", "")).replace("EMİNEVİM", "EMN").replace("EMINEVIM", "EMN").replace("-", "").replace(" ", "")
     if r_no: v["rapor_ref_no"] = r_no
     u_no = re.sub(r"[^0-9]", "", str(v.get("musteri_basvuru_no", "")))
