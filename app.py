@@ -9,37 +9,44 @@ from eminevim_kurallari import hazirla
 from PIL import Image
 import json, traceback, os, html, io, time
 
-OCR_PROMPT = """Bu TEK belgenin tum sayfalarini eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil.
+OCR_PROMPT = """Bu TEK belgenin TUM SAYFALARINI eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil.
 SADECE bu belgede acikca yazan bilgileri doldur; bu belgede bulunmayan her alani bos string ("") veya bos liste ([]) birak!
 
 1) Eger bu belge EMINEVIM TALEP KAPAGI / BASVURU BELGESI ise:
 - TALEP NO -> rapor_ref_no
 - TALEP TARIHI -> talep_tarihi
-- MUSTERI ADI SOYADI (Ad Soyad / Talep Eden) -> musteri_adi
+- MUSTERI ADI SOYADI -> musteri_adi
 - 'nolu uyenizim' veya Uye No / Musteri No -> musteri_basvuru_no
 
 2) Eger bu belge TAKBIS / TAPU KAYIT ORNEGI ise:
-- Il -> il, Ilce -> ilce, Mahalle/Koy -> mahalle, Mevkii -> mevkii, Pafta No -> pafta, Ada No -> ada, Parsel No -> parsel
-- Yuzolcumu (m2) -> parsel_alani
+- Il/Ilce satirindaki Il -> il, Ilce -> ilce
+- Mahalle/Koy Adi -> mahalle
+- Mevkii -> mevkii
+- Pafta No -> pafta
+- Ada/Parsel satirindaki Ada -> ada, Parsel -> parsel
+- AT Yuzolcum(m2) -> parsel_alani (orn: 812.10 veya 1983.55)
 - Tasinmaz Kimlik No -> tasinmaz_id
 - Ana Tasinmaz Nitelik -> ana_tasinmaz_vasfi
-- Bagimsiz Bolum Nitelik -> bb_niteligi (orn: KONUT, MESKEN)
-- Blok/Kat/Giris/BBNo -> blok_kat_giris_bb (karsisindaki metni birebir al, orn: A2/ZEMIN/-/4)
-- blok: Blok/Kat/Giris/BBNo icindeki BLOK (orn: A2)
-- kat: Blok/Kat/Giris/BBNo icindeki KAT (orn: ZEMIN)
-- giris: Blok/Kat/Giris/BBNo icindeki GIRIS (yoksa -)
-- bb_no: Blok/Kat/Giris/BBNo icindeki BBNo (orn: 4)
-- Arsa Pay/Payda -> arsa_payi, Cilt / Sayfa No -> cilt_sayfa
-- Malik Adi Soyadi -> malik_hisse, Hisse Orani -> hisse_orani
-- Edinme Sebebi -> edinme_sebebi, Tapu Tarihi ve Yevmiye -> yevmiye_tapu_tarihi
-- Belge sorgu/olusturma tarihi -> takbis_sorgu_tarihi
+- Bagimsiz Bolum Nitelik -> bb_niteligi (orn: Mesken, Konut, Dukkan)
+- Blok/Kat/Giris/BBNo -> blok_kat_giris_bb (karsisindaki metni birebir al, orn: B/2//8 veya A2/ZEMIN/-/4)
+- blok: Blok/Kat/Giris/BBNo icindeki 1. parca (BLOK, orn: B veya A2)
+- kat: Blok/Kat/Giris/BBNo icindeki 2. parca (KAT, orn: 2 veya ZEMIN)
+- giris: Blok/Kat/Giris/BBNo icindeki 3. parca (GIRIS, bossa -)
+- bb_no: Blok/Kat/Giris/BBNo icindeki 4. parca (BBNo, orn: 8 veya 4)
+- Arsa Pay/Payda -> arsa_payi (orn: 33600/974520)
+- Cilt/Sayfa No -> cilt_sayfa (orn: 35/3386)
+- Malik -> malik_hisse (SN kodunu sil, orn: YASEMIN OZYILDIZ : UFUK Kizi)
+- Hisse Pay/Payda -> hisse_orani (orn: 1/1)
+- Edinme Sebebi-Tarih-Yevmiye icindeki Sebep -> edinme_sebebi (orn: Satis)
+- Edinme Sebebi-Tarih-Yevmiye icindeki Tarih ve Yevmiye -> yevmiye_tapu_tarihi (orn: 05.08.2026 - 32556)
+- Belgenin sag ustundeki Tarih -> takbis_sorgu_tarihi (sadece GG.AA.YYYY kismini al)
 - beyanlar_listesi, serhler_listesi, irtifaklar_listesi: [{"aciklama": "...", "tarih": "...", "yevmiye": "..."}] (tekrar eden satirlari tek yaz)
 - ipotekler_listesi: [{"alacakli": "...", "bedel": "...", "derece": "...", "tarih": "...", "yevmiye": "..."}]
 - eklenti: Eklenti varsa yaz
 
 3) Eger bu belge UAVT / ADRES KODU belgesi ise:
-- Adres Kodu (10 haneli UAVT No) -> uavt_no
-- Mahalle -> uavt_mahalle, Cadde/Sokak -> uavt_sokak, Dis Kapi No -> uavt_dis_kapi
+- Adres Kodu / Kimlik No (10 haneli UAVT) -> uavt_no
+- Mahalle -> uavt_mahalle, Cadde/Sokak -> uavt_sokak, Dis Kapi -> uavt_dis_kapi
 
 4) Eger bu belge TKGM PARSEL SORGU ekrani ise:
 - Enlem -> enlem, Boylam -> boylam
@@ -87,14 +94,17 @@ class Handler(BaseHTTPRequestHandler):
                         parca = types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf")
                         res = gemini_oku(client, parca)
                         tek_veri = json.loads(res.text)
-                        takbis_mi = bool(str(tek_veri.get("tasinmaz_id", "")).strip() or str(tek_veri.get("arsa_payi", "")).strip() or str(tek_veri.get("takbis_sorgu_tarihi", "")).strip())
+                        takbis_mi = any(str(tek_veri.get(x, "")).strip() for x in ["tasinmaz_id", "arsa_payi", "takbis_sorgu_tarihi", "cilt_sayfa", "blok_kat_giris_bb", "malik_hisse"])
                         for k, val in tek_veri.items():
                             if k in TAPU_ALANLARI and not takbis_mi:
                                 continue
                             if isinstance(val, list) and val:
                                 birlesik_veri.setdefault(k, []).extend(val)
-                            elif isinstance(val, str) and val.strip() and not str(birlesik_veri.get(k, "")).strip():
-                                birlesik_veri[k] = val.strip()
+                            elif isinstance(val, str) and val.strip():
+                                if takbis_mi and k in TAPU_ALANLARI:
+                                    birlesik_veri[k] = val.strip()
+                                elif not str(birlesik_veri.get(k, "")).strip():
+                                    birlesik_veri[k] = val.strip()
                 out = json.dumps(hazirla(birlesik_veri) or {}, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -148,3 +158,4 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"<pre>{html.escape(traceback.format_exc())}</pre>".encode("utf-8"))
 
 HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), Handler).serve_forever()
+
