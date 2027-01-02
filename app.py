@@ -9,47 +9,55 @@ from eminevim_kurallari import hazirla
 from PIL import Image
 import json, traceback, os, html, io, time
 
-OCR_PROMPT = """Yuklenen belgenin TUM SAYFALARINI eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil.
+OCR_PROMPT = """Bu TEK belgenin tum sayfalarini eksiksiz oku. Tarihler GG.AA.YYYY olsun, SN kodlarini sil.
+SADECE bu belgede acikca yazan bilgileri doldur; bu belgede bulunmayan her alani bos string ("") veya bos liste ([]) birak!
 
-KRITIK KURAL - KAYNAK AYRIMI:
-Asagidaki TAPU ve TAKYIDAT alanlarini SADECE uzerinde 'TAKBIS' veya 'TAPU KAYIT ORNEGI' yazan sayfalardan oku. Talep formu, dilekce, ruhsat, iskan veya diger belgelerdeki bilgileri bu alanlara ASLA karistirma!
-[SADECE TAKBIS BELGESINDEN ALINACAK ALANLAR]:
-- il, ilce, mahalle, mevkii, pafta, ada, parsel
-- parsel_alani: Ana Tasinmaz Bilgileri tablosundaki 'Yuzolcumu' (m2) degeri
-- tasinmaz_id: Tasinmaz Kimlik No / Zemin No
-- ana_tasinmaz_vasfi: 'Ana Tasinmaz Nitelik' satiri
-- bb_niteligi: 'Bagimsiz Bolum Nitelik' satiri (orn: MESKEN, KONUT, DUKKAN)
-- blok_kat_giris_bb: 'Blok/Kat/Giris/BBNo' satirinin karsisindaki metni birebir al (orn: A2/ZEMIN/-/4)
-- blok: 'Blok/Kat/Giris/BBNo' satirindaki BLOK degeri (yoksa bos birak)
-- kat: 'Blok/Kat/Giris/BBNo' satirindaki KAT degeri
-- giris: 'Blok/Kat/Giris/BBNo' satirindaki GIRIS degeri (yoksa -)
-- bb_no: 'Blok/Kat/Giris/BBNo' satirindaki BBNo degeri
-- arsa_payi: 'Arsa Pay/Payda' satiri
-- cilt_sayfa: 'Cilt / Sayfa No' satiri
-- malik_hisse: Malik Adi Soyadi, hisse_orani: Hisse Orani
-- edinme_sebebi: Edinme Sebebi, yevmiye_tapu_tarihi: Tapu Tarihi ve Yevmiye No
-- takbis_sorgu_tarihi: TAKBIS belgesinin sorgu/olusturma tarihi
-- beyanlar_listesi, serhler_listesi, irtifaklar_listesi: [{"aciklama": "...", "tarih": "...", "yevmiye": "..."}] (tekrar eden satirlari bir kez yaz)
+1) Eger bu belge EMINEVIM TALEP KAPAGI / BASVURU BELGESI ise:
+- TALEP NO -> rapor_ref_no
+- TALEP TARIHI -> talep_tarihi
+- MUSTERI ADI SOYADI (Ad Soyad / Talep Eden) -> musteri_adi
+- 'nolu uyenizim' veya Uye No / Musteri No -> musteri_basvuru_no
+
+2) Eger bu belge TAKBIS / TAPU KAYIT ORNEGI ise:
+- Il -> il, Ilce -> ilce, Mahalle/Koy -> mahalle, Mevkii -> mevkii, Pafta No -> pafta, Ada No -> ada, Parsel No -> parsel
+- Yuzolcumu (m2) -> parsel_alani
+- Tasinmaz Kimlik No -> tasinmaz_id
+- Ana Tasinmaz Nitelik -> ana_tasinmaz_vasfi
+- Bagimsiz Bolum Nitelik -> bb_niteligi (orn: KONUT, MESKEN)
+- Blok/Kat/Giris/BBNo -> blok_kat_giris_bb (karsisindaki metni birebir al, orn: A2/ZEMIN/-/4)
+- blok: Blok/Kat/Giris/BBNo icindeki BLOK (orn: A2)
+- kat: Blok/Kat/Giris/BBNo icindeki KAT (orn: ZEMIN)
+- giris: Blok/Kat/Giris/BBNo icindeki GIRIS (yoksa -)
+- bb_no: Blok/Kat/Giris/BBNo icindeki BBNo (orn: 4)
+- Arsa Pay/Payda -> arsa_payi, Cilt / Sayfa No -> cilt_sayfa
+- Malik Adi Soyadi -> malik_hisse, Hisse Orani -> hisse_orani
+- Edinme Sebebi -> edinme_sebebi, Tapu Tarihi ve Yevmiye -> yevmiye_tapu_tarihi
+- Belge sorgu/olusturma tarihi -> takbis_sorgu_tarihi
+- beyanlar_listesi, serhler_listesi, irtifaklar_listesi: [{"aciklama": "...", "tarih": "...", "yevmiye": "..."}] (tekrar eden satirlari tek yaz)
 - ipotekler_listesi: [{"alacakli": "...", "bedel": "...", "derece": "...", "tarih": "...", "yevmiye": "..."}]
-- eklenti: TAKBIS'te Eklenti bolumu varsa yaz, yoksa bos birak.
+- eklenti: Eklenti varsa yaz
 
-[DIGER BELGELERDEN ALINACAK ALANLAR]:
-- Talep Kapagindan: TALEP NO -> rapor_ref_no, TALEP TARIHI -> talep_tarihi, MUSTERI ADI -> musteri_adi.
-- Tahsisat Talep Dilekcesinden: 'nolu uyenizim' ifadesindeki uye numarasi -> musteri_basvuru_no.
-- UAVT ekranindan: uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi.
-- TKGM Parsel Sorgu ekranindan: enlem, boylam.
-- Yapi Ruhsati, Iskan, EKB, Imar Durumu belgelerinden ilgili tarih, sayi, sinif, lejand, nizam, taks, kaks, hmax alanlari.
+3) Eger bu belge UAVT / ADRES KODU belgesi ise:
+- Adres Kodu (10 haneli UAVT No) -> uavt_no
+- Mahalle -> uavt_mahalle, Cadde/Sokak -> uavt_sokak, Dis Kapi No -> uavt_dis_kapi
 
-Sadece ilgili belgede bulunan alanlari doldur, bulunmayanlari bos string veya bos liste birak.
+4) Eger bu belge TKGM PARSEL SORGU ekrani ise:
+- Enlem -> enlem, Boylam -> boylam
+
+5) Eger bu belge YAPI RUHSATI, ISKAN, EKB veya IMAR DURUMU ise:
+- ruhsatlar_listesi, proje_onay_tarihi, iskan_tarihi, iskan_no, ekb_sinifi, ekb_no, ekb_verilis_tarihi, ekb_gecerlilik_tarihi, ykb_tarihi, ykb_no, encumen_ozeti, imar_belge_tarihi, imar_belge_sayisi, imar_plan_tarihi, imar_lejanti, insaat_nizami, taks, kaks, hmax.
+
 JSON anahtarlari: rapor_ref_no, musteri_basvuru_no, musteri_adi, talep_tarihi, il, ilce, mahalle, mevkii, pafta, ada, parsel, parsel_alani, tasinmaz_id, uavt_no, uavt_mahalle, uavt_sokak, uavt_dis_kapi, enlem, boylam, ana_tasinmaz_vasfi, bb_niteligi, blok_kat_giris_bb, blok, kat, giris, bb_no, arsa_payi, cilt_sayfa, yevmiye_tapu_tarihi, edinme_sebebi, hisse_orani, malik_hisse, takbis_sorgu_tarihi, beyanlar_listesi, serhler_listesi, irtifaklar_listesi, ipotekler_listesi, eklenti, ruhsatlar_listesi, proje_onay_tarihi, iskan_tarihi, iskan_no, ekb_sinifi, ekb_no, ekb_verilis_tarihi, ekb_gecerlilik_tarihi, ykb_tarihi, ykb_no, encumen_ozeti, imar_belge_tarihi, imar_belge_sayisi, imar_plan_tarihi, imar_lejanti, insaat_nizami, taks, kaks, hmax."""
 
-def gemini_oku(client, icerik):
+TAPU_ALANLARI = {"il", "ilce", "mahalle", "mevkii", "pafta", "ada", "parsel", "parsel_alani", "tasinmaz_id", "ana_tasinmaz_vasfi", "bb_niteligi", "blok_kat_giris_bb", "blok", "kat", "giris", "bb_no", "arsa_payi", "cilt_sayfa", "yevmiye_tapu_tarihi", "edinme_sebebi", "hisse_orani", "malik_hisse", "takbis_sorgu_tarihi", "beyanlar_listesi", "serhler_listesi", "irtifaklar_listesi", "ipotekler_listesi", "eklenti"}
+
+def gemini_oku(client, parca):
     son_hata = None
     for _ in range(3):
         try:
             return client.models.generate_content(
                 model="gemini-3.5-flash",
-                contents=icerik,
+                contents=[OCR_PROMPT, parca],
                 config=types.GenerateContentConfig(response_mime_type="application/json")
             )
         except Exception as e:
@@ -73,12 +81,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/ocr-oku":
             try:
                 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-                icerik = [OCR_PROMPT]
+                birlesik_veri = {}
                 for p in msg.walk():
                     if p.get_filename():
-                        icerik.append(types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf"))
-                res = gemini_oku(client, icerik)
-                out = json.dumps(hazirla(json.loads(res.text)) or {}, ensure_ascii=False).encode("utf-8")
+                        parca = types.Part.from_bytes(data=p.get_payload(decode=True), mime_type=p.get_content_type() or "application/pdf")
+                        res = gemini_oku(client, parca)
+                        tek_veri = json.loads(res.text)
+                        takbis_mi = bool(str(tek_veri.get("tasinmaz_id", "")).strip() or str(tek_veri.get("arsa_payi", "")).strip() or str(tek_veri.get("takbis_sorgu_tarihi", "")).strip())
+                        for k, val in tek_veri.items():
+                            if k in TAPU_ALANLARI and not takbis_mi:
+                                continue
+                            if isinstance(val, list) and val:
+                                birlesik_veri.setdefault(k, []).extend(val)
+                            elif isinstance(val, str) and val.strip() and not str(birlesik_veri.get(k, "")).strip():
+                                birlesik_veri[k] = val.strip()
+                out = json.dumps(hazirla(birlesik_veri) or {}, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(out)))
