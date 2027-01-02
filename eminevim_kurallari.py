@@ -9,7 +9,14 @@ def _liste(val):
     if isinstance(val, str) and val.strip().startswith("["):
         try: val = json.loads(val)
         except Exception: pass
-    return [val] if isinstance(val, dict) else ([x for x in val if isinstance(x, (dict, str))] if isinstance(val, list) else [])
+    items = [val] if isinstance(val, dict) else ([x for x in val if isinstance(x, (dict, str))] if isinstance(val, list) else [])
+    gorulen, sonuc = set(), []
+    for x in items:
+        anahtar = json.dumps(x, sort_keys=True, ensure_ascii=False) if isinstance(x, dict) else str(x).strip()
+        if anahtar and anahtar not in gorulen:
+            gorulen.add(anahtar)
+            sonuc.append(x)
+    return sonuc
 
 def sartname_denetle(v):
     b_list, s_list, i_list, r_list = _liste(v.get("beyanlar_listesi")), _liste(v.get("serhler_listesi")), _liste(v.get("irtifaklar_listesi")), _liste(v.get("ipotekler_listesi"))
@@ -34,10 +41,10 @@ def hazirla(v):
     birlesik = str(v.get("blok_kat_giris_bb", "")).strip()
     if "/" in birlesik:
         parcalar = [p.strip() for p in birlesik.split("/")]
-        if len(parcalar) >= 1 and not str(v.get("blok", "")).strip(): v["blok"] = parcalar[0]
-        if len(parcalar) >= 2 and not str(v.get("kat", "")).strip(): v["kat"] = parcalar[1]
-        if len(parcalar) >= 3 and not str(v.get("giris", "")).strip(): v["giris"] = parcalar[2]
-        if len(parcalar) >= 4 and not str(v.get("bb_no", "")).strip(): v["bb_no"] = parcalar[3]
+        if len(parcalar) >= 1 and parcalar[0] and parcalar[0] != "-": v["blok"] = parcalar[0]
+        if len(parcalar) >= 2 and parcalar[1] and parcalar[1] != "-": v["kat"] = parcalar[1]
+        if len(parcalar) >= 3 and parcalar[2]: v["giris"] = parcalar[2]
+        if len(parcalar) >= 4 and parcalar[3] and parcalar[3] != "-": v["bb_no"] = parcalar[3]
     r_no = tr_up(v.get("rapor_ref_no", "")).replace("EMİNEVİM", "EMN").replace("EMINEVIM", "EMN").replace("-", "").replace(" ", "")
     if r_no: v["rapor_ref_no"] = r_no
     u_no = re.sub(r"[^0-9]", "", str(v.get("musteri_basvuru_no", "")))
@@ -63,8 +70,8 @@ def hazirla(v):
         bad = "Yönetim Planı beyanı" if "yönetim planı" in v.get("beyanlar_metni", "").lower() else "beyan kaydı"
         v["takyidat_aciklama"] = f"{st} tarihinde alınmış olan TAKBİS belgesine göre taşınmazın tapu kaydı üzerinde, yukarıda belirtilen {bad} dışında herhangi bir şerh, irtifak veya rehin kaydı bulunmadığı öğrenilmiştir. Taşınmazın devrine veya teminata konu edilmesine engel teşkil eden bir kayıt mevcut değildir."
     il_t, ilce_t, mah_t = tr_tit(v.get("il", "")), tr_tit(v.get("ilce", "")), tr_tit(v.get("mahalle", ""))
-    kat_raw = str(v.get("kat", "")).strip()
-    if kat_raw:
+    kat_raw = str(v.get("kat", "")).strip(" .-/,")
+    if kat_raw and kat_raw != "-":
         kat_up = f"{kat_raw}. KAT" if kat_raw.isdigit() else (f"{tr_up(kat_raw)} KAT" if "KAT" not in tr_up(kat_raw) else tr_up(kat_raw))
         kat_t = f"{kat_raw}. Kat" if kat_raw.isdigit() else tr_tit(kat_up)
     else:
